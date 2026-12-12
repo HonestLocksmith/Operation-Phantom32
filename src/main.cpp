@@ -1347,7 +1347,8 @@ void setup() {
   // ---- Display auto-detect ----
   if (g_display.detect()) {
     g_menu.init();
-    Serial.printf("[doom] Display: type=%d %dx%d\n", g_display.type, g_display.width, g_display.height);
+    Serial.printf("[doom] Display: type=%d %dx%d\n", g_display.type, g_display.width,
+                  g_display.height);
   }
 
   Serial.println("[doom] ========================================");

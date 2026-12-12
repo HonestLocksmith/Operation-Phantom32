@@ -19,20 +19,20 @@ struct InputHandler {
   void detect() {
 #if defined(ARDUINO_M5STACK_CARDPUTER)
     // Cardputer: built-in keyboard matrix — arrow keys and enter
-    pin_up = -1;     // handled via keyboard matrix
+    pin_up = -1;  // handled via keyboard matrix
     pin_down = -1;
     pin_select = -1;
 #elif defined(ARDUINO_HELTEC_WIFI_KIT_32)
     pin_select = 0;  // PRG button
 #elif defined(ARDUINO_M5STACK_CORE_ESP32)
-    pin_up = 37;     // Button A
-    pin_select = 38; // Button B
-    pin_down = 39;   // Button C
+    pin_up = 37;      // Button A
+    pin_select = 38;  // Button B
+    pin_down = 39;    // Button C
 #elif defined(ARDUINO_M5STACK_Core2) || defined(ARDUINO_M5STACK_CORES3)
     // Touch buttons — handled separately
 #elif defined(ARDUINO_LILYGO_T_DISPLAY_S3)
-    pin_up = 0;      // Boot button
-    pin_down = 14;    // Side button
+    pin_up = 0;     // Boot button
+    pin_down = 14;  // Side button
 #else
     // Default: GPIO0 (boot button on most ESP32 boards)
     pin_select = 0;
@@ -41,10 +41,14 @@ struct InputHandler {
 
   void init() {
     detect();
-    if (pin_up >= 0) pinMode(pin_up, INPUT_PULLUP);
-    if (pin_down >= 0) pinMode(pin_down, INPUT_PULLUP);
-    if (pin_select >= 0) pinMode(pin_select, INPUT_PULLUP);
-    if (pin_back >= 0) pinMode(pin_back, INPUT_PULLUP);
+    if (pin_up >= 0)
+      pinMode(pin_up, INPUT_PULLUP);
+    if (pin_down >= 0)
+      pinMode(pin_down, INPUT_PULLUP);
+    if (pin_select >= 0)
+      pinMode(pin_select, INPUT_PULLUP);
+    if (pin_back >= 0)
+      pinMode(pin_back, INPUT_PULLUP);
   }
 
   InputEvent poll() {
@@ -73,7 +77,7 @@ struct InputHandler {
       if (held >= 500)
         ev = INPUT_SELECT;
       else
-        ev = INPUT_DOWN; // short press cycles through menu
+        ev = INPUT_DOWN;  // short press cycles through menu
     }
 
     if (ev != INPUT_NONE) {
@@ -83,9 +87,7 @@ struct InputHandler {
     return ev;
   }
 
-  bool hasButtons() const {
-    return pin_up >= 0 || pin_down >= 0 || pin_select >= 0;
-  }
+  bool hasButtons() const { return pin_up >= 0 || pin_down >= 0 || pin_select >= 0; }
 };
 
 static InputHandler g_input;

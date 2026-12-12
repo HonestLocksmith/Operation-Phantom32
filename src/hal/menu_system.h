@@ -6,13 +6,7 @@
 // On-device menu system for Phantom32
 // Renders tool list, status, and stats on OLED/TFT displays
 
-enum MenuPage : uint8_t {
-  MENU_HOME,
-  MENU_TOOLS,
-  MENU_STATUS,
-  MENU_NETWORK,
-  MENU_SETTINGS
-};
+enum MenuPage : uint8_t { MENU_HOME, MENU_TOOLS, MENU_STATUS, MENU_NETWORK, MENU_SETTINGS };
 
 struct MenuItem {
   const char *label;
@@ -20,10 +14,10 @@ struct MenuItem {
 };
 
 static const MenuItem g_main_menu[] = {
-  {"Tools",    MENU_TOOLS},
-  {"Status",   MENU_STATUS},
-  {"Network",  MENU_NETWORK},
-  {"Settings", MENU_SETTINGS},
+    {"Tools", MENU_TOOLS},
+    {"Status", MENU_STATUS},
+    {"Network", MENU_NETWORK},
+    {"Settings", MENU_SETTINGS},
 };
 static constexpr int MAIN_MENU_COUNT = 4;
 
@@ -31,7 +25,7 @@ struct MenuSystem {
   MenuPage current_page = MENU_HOME;
   int cursor = 0;
   int scroll_offset = 0;
-  int max_visible = 6; // lines visible on OLED (64px / 10px per line)
+  int max_visible = 6;  // lines visible on OLED (64px / 10px per line)
   bool needs_redraw = true;
   uint32_t last_draw_ms = 0;
   uint32_t draw_interval_ms = 100;
@@ -39,13 +33,14 @@ struct MenuSystem {
 
   void init() {
     if (g_display.type == DISP_NONE) {
-      if (!g_display.detect()) return;
+      if (!g_display.detect())
+        return;
     }
     g_display.init();
     g_input.init();
 
     if (g_display.type == DISP_OLED_128x64)
-      max_visible = 5; // header takes one line
+      max_visible = 5;  // header takes one line
     else
       max_visible = 10;
 
@@ -54,21 +49,26 @@ struct MenuSystem {
   }
 
   void handleInput() {
-    if (!initialized) return;
+    if (!initialized)
+      return;
     InputEvent ev = g_input.poll();
-    if (ev == INPUT_NONE) return;
+    if (ev == INPUT_NONE)
+      return;
 
     needs_redraw = true;
 
     switch (ev) {
       case INPUT_UP:
-        if (cursor > 0) cursor--;
-        if (cursor < scroll_offset) scroll_offset = cursor;
+        if (cursor > 0)
+          cursor--;
+        if (cursor < scroll_offset)
+          scroll_offset = cursor;
         break;
 
       case INPUT_DOWN: {
         int max_items = getItemCount();
-        if (cursor < max_items - 1) cursor++;
+        if (cursor < max_items - 1)
+          cursor++;
         if (cursor >= scroll_offset + max_visible)
           scroll_offset = cursor - max_visible + 1;
         break;
@@ -86,16 +86,20 @@ struct MenuSystem {
         }
         break;
 
-      default: break;
+      default:
+        break;
     }
   }
 
   int getItemCount() {
     extern int g_tool_count;
     switch (current_page) {
-      case MENU_HOME: return MAIN_MENU_COUNT;
-      case MENU_TOOLS: return g_tool_count;
-      default: return 0;
+      case MENU_HOME:
+        return MAIN_MENU_COUNT;
+      case MENU_TOOLS:
+        return g_tool_count;
+      default:
+        return 0;
     }
   }
 
@@ -121,20 +125,32 @@ struct MenuSystem {
   }
 
   void draw() {
-    if (!initialized || !needs_redraw) return;
+    if (!initialized || !needs_redraw)
+      return;
     uint32_t now = millis();
-    if (now - last_draw_ms < draw_interval_ms) return;
+    if (now - last_draw_ms < draw_interval_ms)
+      return;
     last_draw_ms = now;
     needs_redraw = false;
 
     g_display.clear();
 
     switch (current_page) {
-      case MENU_HOME:    drawHome(); break;
-      case MENU_TOOLS:   drawTools(); break;
-      case MENU_STATUS:  drawStatus(); break;
-      case MENU_NETWORK: drawNetwork(); break;
-      case MENU_SETTINGS: drawSettings(); break;
+      case MENU_HOME:
+        drawHome();
+        break;
+      case MENU_TOOLS:
+        drawTools();
+        break;
+      case MENU_STATUS:
+        drawStatus();
+        break;
+      case MENU_NETWORK:
+        drawNetwork();
+        break;
+      case MENU_SETTINGS:
+        drawSettings();
+        break;
     }
 
     g_display.flush();
@@ -192,7 +208,8 @@ struct MenuSystem {
     if (count > max_visible) {
       int bar_h = max_visible * 10;
       int thumb_h = bar_h * max_visible / count;
-      if (thumb_h < 3) thumb_h = 3;
+      if (thumb_h < 3)
+        thumb_h = 3;
       int thumb_y = 12 + (bar_h - thumb_h) * scroll_offset / (count - max_visible);
       g_display.fillRect(g_display.width - 2, thumb_y, 2, thumb_h);
     }
@@ -253,8 +270,8 @@ struct MenuSystem {
 
     uint8_t mac[6];
     WiFi.softAPmacAddress(mac);
-    snprintf(buf, sizeof(buf), "%02X:%02X:%02X:%02X:%02X:%02X",
-             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    snprintf(buf, sizeof(buf), "%02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3],
+             mac[4], mac[5]);
     g_display.drawString(2, 52, buf);
   }
 
@@ -263,7 +280,8 @@ struct MenuSystem {
     g_display.drawString(2, 12, "Version: 3.6.0");
 
     char buf[22];
-    snprintf(buf, sizeof(buf), "Flash: %luMB", (unsigned long)(ESP.getFlashChipSize() / 1024 / 1024));
+    snprintf(buf, sizeof(buf), "Flash: %luMB",
+             (unsigned long)(ESP.getFlashChipSize() / 1024 / 1024));
     g_display.drawString(2, 22, buf);
 
     uint32_t psram = ESP.getPsramSize();
