@@ -112,6 +112,11 @@ uint16_t g_seq = 0;
 #include "modules/hardware/spi_sniff.h"
 #include "modules/hardware/uart_bridge.h"
 
+// ---- Display & Input ----
+#include "hal/display_driver.h"
+#include "hal/input_handler.h"
+#include "hal/menu_system.h"
+
 // ---- Integrated architecture components (before modules that use them) ----
 #include "core/BrowserFlasher.h"
 static FirmwareVerifier *g_firmware_verifier;
@@ -1339,6 +1344,12 @@ void setup() {
   // ---- Channel hop task ----
   xTaskCreate(channel_hop_task, "chan_hop", 2048, nullptr, 1, &g_hop_task);
 
+  // ---- Display auto-detect ----
+  if (g_display.detect()) {
+    g_menu.init();
+    Serial.printf("[doom] Display: type=%d %dx%d\n", g_display.type, g_display.width, g_display.height);
+  }
+
   Serial.println("[doom] ========================================");
   Serial.println("[doom] Ready!");
   Serial.printf("[doom] Connect: SSID=%s PASS=%s\n", AP_SSID, auth_get_ap_wifi_password());
@@ -1353,6 +1364,10 @@ void setup() {
 void loop() {
   server.handleClient();
   safety_tick();
+
+  // Display & input
+  if (g_menu.initialized)
+    g_menu.tick();
 
   // Run active tool loops
   for (int i = 0; i < g_tool_count; i++) {

@@ -2,8 +2,12 @@
 #include <Arduino.h>
 #include "module.h"
 #include "safety.h"
+#include "hal/display_driver.h"
+#include "hal/input_handler.h"
+#include "hal/menu_system.h"
 
-// display_oled: OLED display driver showing live network statistics
+// display_oled: SSD1306 OLED display driver (128x64 I2C)
+// Renders live menu, tool status, and network stats on attached OLED
 static bool do_running = false;
 static TaskHandle_t do_task = nullptr;
 static uint32_t do_count = 0;
@@ -13,12 +17,9 @@ static void do_run(void *) {
   do_count = 0;
   do_errors = 0;
   while (do_running) {
-    if (!safety_rate_ok(1)) {
-      vTaskDelay(pdMS_TO_TICKS(50));
-      continue;
-    }
+    g_menu.tick();
     do_count++;
-    vTaskDelay(pdMS_TO_TICKS(100));
+    vTaskDelay(pdMS_TO_TICKS(50));
   }
   do_task = nullptr;
   vTaskDelete(nullptr);
@@ -27,8 +28,19 @@ static void do_run(void *) {
 static bool do_start(const String &q) {
   if (do_running)
     return false;
+  if (g_display.type == DISP_NONE) {
+    if (!g_display.detect()) {
+      do_errors++;
+      return false;
+    }
+  }
+  if (g_display.type != DISP_OLED_128x64) {
+    do_errors++;
+    return false;
+  }
+  g_menu.init();
   do_running = true;
-  xTaskCreate(do_run, "display_oled", 4096, nullptr, 5, &do_task);
+  xTaskCreate(do_run, "display_oled", 8192, nullptr, 3, &do_task);
   return true;
 }
 

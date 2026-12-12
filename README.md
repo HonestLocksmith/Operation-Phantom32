@@ -30,6 +30,7 @@ I got tired of switching between Marauder, GhostESP, and other firmwares just to
 | Automated tests | **2,113** | 0 | 0 | 0 |
 | Browser flasher | **Yes** | Yes | Yes | Yes |
 | Web dashboard | **Yes** | LCD only | Yes | Yes |
+| Screen/keyboard UI | **Yes** (OLED + TFT) | LCD only | No | No |
 | BLE attacks | **Yes** | Yes | Yes | No |
 | WPA3 tools | **Yes** | No | No | No |
 | Skimmer detector | **Yes** | No | No | No |
@@ -58,6 +59,15 @@ BLE advertisement spam (Apple/Samsung/Google spoofing) and Aegis BLE (scan anoma
 - **Skimmer detection** — scans for suspicious BLE devices at gas pumps/ATMs
 - **AirTag/tracker scanner** — finds hidden Bluetooth trackers nearby
 - **Aegis** — passive WiFi monitoring that alerts on deauth storms, rogue APs, KARMA attacks
+
+### Display & Input
+
+On-device UI for boards with screens or buttons — no phone/laptop needed to navigate tools:
+
+- **OLED support** (SSD1306 128x64) — auto-detected via I2C. Heltec WiFi Kit 32, any board with an SSD1306 wired up
+- **TFT support** (ST7789/ILI9341) — M5Stack Cardputer, T-Display, T-Display-S3, M5Stack Core/Core2/CoreS3
+- **Button navigation** — 3-button (up/down/select) on M5Stack, single-button (short=cycle, long=select) on other boards
+- **Menu system** — browse tools, start/stop them, view network info, heap usage, device stats
 
 ### PSRAM-only extras
 

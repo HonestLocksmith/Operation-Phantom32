@@ -2,8 +2,12 @@
 #include <Arduino.h>
 #include "module.h"
 #include "safety.h"
+#include "hal/display_driver.h"
+#include "hal/input_handler.h"
+#include "hal/menu_system.h"
 
-// display_tft: TFT display driver with full GUI for Phantom32 stats
+// display_tft: TFT/LCD display driver for boards with built-in screens
+// Supports ST7789 (T-Display, Cardputer) and ILI9341 (M5Stack)
 static bool dt_running = false;
 static TaskHandle_t dt_task = nullptr;
 static uint32_t dt_count = 0;
@@ -13,12 +17,9 @@ static void dt_run(void *) {
   dt_count = 0;
   dt_errors = 0;
   while (dt_running) {
-    if (!safety_rate_ok(1)) {
-      vTaskDelay(pdMS_TO_TICKS(50));
-      continue;
-    }
+    g_menu.tick();
     dt_count++;
-    vTaskDelay(pdMS_TO_TICKS(100));
+    vTaskDelay(pdMS_TO_TICKS(50));
   }
   dt_task = nullptr;
   vTaskDelete(nullptr);
@@ -27,8 +28,19 @@ static void dt_run(void *) {
 static bool dt_start(const String &q) {
   if (dt_running)
     return false;
+  if (g_display.type == DISP_NONE) {
+    if (!g_display.detect()) {
+      dt_errors++;
+      return false;
+    }
+  }
+  if (g_display.type != DISP_TFT_240x135 && g_display.type != DISP_TFT_320x240) {
+    dt_errors++;
+    return false;
+  }
+  g_menu.init();
   dt_running = true;
-  xTaskCreate(dt_run, "display_tft", 4096, nullptr, 5, &dt_task);
+  xTaskCreate(dt_run, "display_tft", 8192, nullptr, 3, &dt_task);
   return true;
 }
 
