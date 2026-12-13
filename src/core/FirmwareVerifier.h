@@ -34,7 +34,7 @@ static constexpr size_t FV_HASH_LEN = 32;
 static constexpr size_t FV_SIG_LEN = 64;
 static constexpr size_t FV_HEADER_SIZE = FV_MAGIC_LEN + 2 + 4 + FV_HASH_LEN + FV_SIG_LEN;
 static constexpr size_t FV_KEY_LEN = 32;
-static constexpr uint32_t FV_MAX_PAYLOAD = 1536 * 1024;
+static constexpr uint32_t FV_MAX_PAYLOAD = 2048 * 1024;  // 2 MiB; match sign_firmware.py
 
 static const uint8_t FV_MAGIC[FV_MAGIC_LEN] = {0x50, 0x48, 0x33, 0x32};
 

@@ -20,6 +20,9 @@ and this project uses [Semantic Versioning](https://semver.org/).
   RISC-V C3/C6); the vendored Arduino framework keeps its own flags.
 
 ### Fixed
+- **Firmware signing payload cap** raised to 2 MiB on both the signer and the
+  on-device `FirmwareVerifier` (kept in lockstep) so the PSRAM ESP32-S3 images
+  (~1.64 MB) sign and verify instead of being rejected as "too large".
 - **network_topology_live** — `ntl_edge_count` was `uint8_t` against a 256-entry
   table, so the full-table guard could never fire and the counter wrapped,
   silently overwriting edges. Widened to `uint16_t`.

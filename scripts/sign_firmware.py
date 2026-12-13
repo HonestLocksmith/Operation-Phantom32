@@ -27,7 +27,7 @@ except ImportError:
 
 MAGIC = b"PH32"
 HEADER_PREFIX_LEN = 4 + 2 + 4 + 32  # magic + version + size + sha256 = 42
-MAX_PAYLOAD = 1536 * 1024
+MAX_PAYLOAD = 2048 * 1024  # 2 MiB — fits PSRAM S3 images (~1.64 MB); must match FV_MAX_PAYLOAD
 
 
 def sign_firmware(firmware_path, key_path, output_path, major=1, minor=0):
