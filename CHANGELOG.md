@@ -8,6 +8,28 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-13
+
+### Added
+- **USB-serial CLI / browser console control** — the project site's Web Serial
+  console now drives the full command set over USB, so a tethered board is
+  controllable without joining its WiFi AP. The on-device dashboard at
+  `192.168.4.1` is unchanged (second way in, not a replacement).
+- **`-Werror` on firmware source** (`-Wall -Wextra` via `build_src_flags`) —
+  warning-clean across the full board matrix (Xtensa classic/PSRAM, ESP32-S3,
+  RISC-V C3/C6); the vendored Arduino framework keeps its own flags.
+
+### Fixed
+- **network_topology_live** — `ntl_edge_count` was `uint8_t` against a 256-entry
+  table, so the full-table guard could never fire and the counter wrapped,
+  silently overwriting edges. Widened to `uint16_t`.
+- **device_tracker** — on restart, `memset` used `sizeof(pointer)` on the PSRAM
+  heap arrays and cleared only 4 bytes; now clears the full arrays, null-guarded.
+- **RouteRegistry** — `strncpy` could leave `description` non-null-terminated in
+  full builds.
+- Removed dead code and an orphaned, never-included parallel serial-CLI file
+  (`src/cli_handler.h`).
+
 ### Added
 - **FirmwareVerifier** (`src/core/FirmwareVerifier.h`) — Ed25519 signature verification
   over SHA-256 digests with PH32 image format, enforced before flash via BrowserFlasher
