@@ -109,10 +109,9 @@ static void plugin_run_task(void *pv) {
     return;
   }
 
-  // Read lines into temp heap buffer
-  char (*lines)[PLUGIN_RUN_MAX_LINE] =
-      (char (*)[PLUGIN_RUN_MAX_LINE])malloc(PLUGIN_RUN_MAX_LINES * PLUGIN_RUN_MAX_LINE);
-  if (!lines) {
+  // Read lines into temp heap buffer (flat array, indexed by line * stride)
+  char *linesbuf = (char *)malloc(PLUGIN_RUN_MAX_LINES * PLUGIN_RUN_MAX_LINE);
+  if (!linesbuf) {
     f.close();
     plugin_log_msg("ERROR: out of memory");
     plugin_running = false;
@@ -122,13 +121,15 @@ static void plugin_run_task(void *pv) {
     return;
   }
 
+  auto L = [&](int i) -> char * { return linesbuf + i * PLUGIN_RUN_MAX_LINE; };
+
   int lc = 0;
   while (f.available() && lc < PLUGIN_RUN_MAX_LINES) {
     String line = f.readStringUntil('\n');
     line.trim();
     if (line.length() > 0 && (int)line.length() < PLUGIN_RUN_MAX_LINE) {
-      strncpy(lines[lc], line.c_str(), PLUGIN_RUN_MAX_LINE - 1);
-      lines[lc][PLUGIN_RUN_MAX_LINE - 1] = '\0';
+      strncpy(L(lc), line.c_str(), PLUGIN_RUN_MAX_LINE - 1);
+      L(lc)[PLUGIN_RUN_MAX_LINE - 1] = '\0';
       lc++;
     }
   }
@@ -136,7 +137,7 @@ static void plugin_run_task(void *pv) {
 
   int pc = 0;
   while (pc < lc && plugin_running) {
-    String line = String(lines[pc]);
+    String line = String(L(pc));
     line.trim();
 
     if (line.startsWith("loop ")) {
@@ -147,7 +148,7 @@ static void plugin_run_task(void *pv) {
       int le = -1;
       int depth = 1;
       for (int j = ls; j < lc; j++) {
-        String jl = String(lines[j]);
+        String jl = String(L(j));
         jl.trim();
         if (jl.startsWith("loop "))
           depth++;
@@ -165,7 +166,7 @@ static void plugin_run_task(void *pv) {
       }
       for (int rep = 0; rep < count && plugin_running; rep++)
         for (int j = ls; j < le && plugin_running; j++)
-          plugin_exec_line(lines[j]);
+          plugin_exec_line(L(j));
       pc = le + 1;
       continue;
     }
@@ -179,7 +180,7 @@ static void plugin_run_task(void *pv) {
         active = !active;
       if (active && pc + 1 < lc) {
         pc++;
-        plugin_exec_line(lines[pc]);
+        plugin_exec_line(L(pc));
       }
       pc++;
       continue;
@@ -194,7 +195,7 @@ static void plugin_run_task(void *pv) {
     pc++;
   }
 
-  free(lines);
+  free(linesbuf);
   plugin_exec_count++;
   plugin_log_msg(("=== Done: " + String(plugin_meta[idx].name) + " ===").c_str());
   plugin_running = false;
