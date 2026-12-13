@@ -6,21 +6,21 @@
 // SD Card manager for persistent PCAP captures, scan logs, and pentest reports
 // Auto-detects SD card on SPI bus. Creates directory structure on first mount.
 
-static bool sd_running = false;
-static bool sd_mounted = false;
-static uint32_t sd_errors = 0;
-static int sd_cs_pin = 5;
-static uint64_t sd_total_bytes = 0;
-static uint64_t sd_used_bytes = 0;
+static bool sdm_running = false;
+static bool sdm_mounted = false;
+static uint32_t sdm_errors = 0;
+static int sdm_cs_pin = 5;
+static uint64_t sdm_total_bytes = 0;
+static uint64_t sdm_used_bytes = 0;
 
 // File handles for active logging
-static File sd_pcap_file;
-static File sd_scan_log;
-static File sd_event_log;
-static bool sd_pcap_active = false;
-static bool sd_scan_active = false;
-static uint32_t sd_pcap_packets = 0;
-static uint32_t sd_scan_entries = 0;
+static File sdm_pcap_file;
+static File sdm_scan_log;
+static File sdm_event_log;
+static bool sdm_pcap_active = false;
+static bool sdm_scan_active = false;
+static uint32_t sdm_pcap_packets = 0;
+static uint32_t sdm_scan_entries = 0;
 
 // PCAP file header
 static const uint8_t PCAP_HEADER[] = {
@@ -32,26 +32,26 @@ static const uint8_t PCAP_HEADER[] = {
     0x69, 0x00, 0x00, 0x00   // 802.11
 };
 
-static bool sd_mount() {
-  if (sd_mounted)
+static bool sdm_mount() {
+  if (sdm_mounted)
     return true;
 
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
-  sd_cs_pin = 10;
+  sdm_cs_pin = 10;
 #elif defined(ARDUINO_M5STACK_CARDPUTER)
-  sd_cs_pin = 12;
+  sdm_cs_pin = 12;
 #elif defined(ARDUINO_M5STACK_CORE_ESP32) || defined(ARDUINO_M5STACK_Core2)
-  sd_cs_pin = 4;
+  sdm_cs_pin = 4;
 #endif
 
-  if (!SD.begin(sd_cs_pin)) {
-    sd_errors++;
+  if (!SD.begin(sdm_cs_pin)) {
+    sdm_errors++;
     return false;
   }
 
-  sd_total_bytes = SD.totalBytes();
-  sd_used_bytes = SD.usedBytes();
-  sd_mounted = true;
+  sdm_total_bytes = SD.totalBytes();
+  sdm_used_bytes = SD.usedBytes();
+  sdm_mounted = true;
 
   // Create directory structure
   if (!SD.exists("/phantom32"))
@@ -67,25 +67,25 @@ static bool sd_mount() {
   if (!SD.exists("/phantom32/subghz"))
     SD.mkdir("/phantom32/subghz");
 
-  Serial.printf("[sd] Mounted: %lluMB total, %lluMB used\n", sd_total_bytes / 1048576,
-                sd_used_bytes / 1048576);
+  Serial.printf("[sd] Mounted: %lluMB total, %lluMB used\n", sdm_total_bytes / 1048576,
+                sdm_used_bytes / 1048576);
   return true;
 }
 
-static void sd_unmount() {
-  if (sd_pcap_active) {
-    sd_pcap_file.close();
-    sd_pcap_active = false;
+static void sdm_unmount() {
+  if (sdm_pcap_active) {
+    sdm_pcap_file.close();
+    sdm_pcap_active = false;
   }
-  if (sd_scan_active) {
-    sd_scan_log.close();
-    sd_scan_active = false;
+  if (sdm_scan_active) {
+    sdm_scan_log.close();
+    sdm_scan_active = false;
   }
   SD.end();
-  sd_mounted = false;
+  sdm_mounted = false;
 }
 
-static String sd_generate_filename(const char *dir, const char *prefix, const char *ext) {
+static String sdm_generate_filename(const char *dir, const char *prefix, const char *ext) {
   char buf[64];
   uint32_t ts = millis() / 1000;
   snprintf(buf, sizeof(buf), "/phantom32/%s/%s_%lu.%s", dir, prefix, (unsigned long)ts, ext);
@@ -93,29 +93,29 @@ static String sd_generate_filename(const char *dir, const char *prefix, const ch
 }
 
 // Start PCAP capture to SD
-static bool sd_start_pcap() {
-  if (!sd_mounted && !sd_mount())
+static bool sdm_start_pcap() {
+  if (!sdm_mounted && !sdm_mount())
     return false;
-  if (sd_pcap_active)
+  if (sdm_pcap_active)
     return false;
 
-  String fname = sd_generate_filename("pcap", "capture", "pcap");
-  sd_pcap_file = SD.open(fname, FILE_WRITE);
-  if (!sd_pcap_file) {
-    sd_errors++;
+  String fname = sdm_generate_filename("pcap", "capture", "pcap");
+  sdm_pcap_file = SD.open(fname, FILE_WRITE);
+  if (!sdm_pcap_file) {
+    sdm_errors++;
     return false;
   }
 
-  sd_pcap_file.write(PCAP_HEADER, sizeof(PCAP_HEADER));
-  sd_pcap_packets = 0;
-  sd_pcap_active = true;
+  sdm_pcap_file.write(PCAP_HEADER, sizeof(PCAP_HEADER));
+  sdm_pcap_packets = 0;
+  sdm_pcap_active = true;
   Serial.printf("[sd] PCAP capture started: %s\n", fname.c_str());
   return true;
 }
 
 // Write a packet to PCAP
-static void sd_write_pcap_packet(const uint8_t *data, int len) {
-  if (!sd_pcap_active || !data || len <= 0)
+static void sdm_write_pcap_packet(const uint8_t *data, int len) {
+  if (!sdm_pcap_active || !data || len <= 0)
     return;
 
   uint32_t ts_sec = millis() / 1000;
@@ -123,69 +123,69 @@ static void sd_write_pcap_packet(const uint8_t *data, int len) {
   uint32_t caplen = len;
   uint32_t origlen = len;
 
-  sd_pcap_file.write((uint8_t *)&ts_sec, 4);
-  sd_pcap_file.write((uint8_t *)&ts_usec, 4);
-  sd_pcap_file.write((uint8_t *)&caplen, 4);
-  sd_pcap_file.write((uint8_t *)&origlen, 4);
-  sd_pcap_file.write(data, len);
-  sd_pcap_packets++;
+  sdm_pcap_file.write((uint8_t *)&ts_sec, 4);
+  sdm_pcap_file.write((uint8_t *)&ts_usec, 4);
+  sdm_pcap_file.write((uint8_t *)&caplen, 4);
+  sdm_pcap_file.write((uint8_t *)&origlen, 4);
+  sdm_pcap_file.write(data, len);
+  sdm_pcap_packets++;
 
   // Flush every 100 packets
-  if (sd_pcap_packets % 100 == 0)
-    sd_pcap_file.flush();
+  if (sdm_pcap_packets % 100 == 0)
+    sdm_pcap_file.flush();
 }
 
-static void sd_stop_pcap() {
-  if (!sd_pcap_active)
+static void sdm_stop_pcap() {
+  if (!sdm_pcap_active)
     return;
-  sd_pcap_file.flush();
-  sd_pcap_file.close();
-  sd_pcap_active = false;
-  Serial.printf("[sd] PCAP stopped: %u packets\n", sd_pcap_packets);
+  sdm_pcap_file.flush();
+  sdm_pcap_file.close();
+  sdm_pcap_active = false;
+  Serial.printf("[sd] PCAP stopped: %u packets\n", sdm_pcap_packets);
 }
 
 // Scan logging
-static bool sd_start_scan_log() {
-  if (!sd_mounted && !sd_mount())
+static bool sdm_start_scan_log() {
+  if (!sdm_mounted && !sdm_mount())
     return false;
-  if (sd_scan_active)
+  if (sdm_scan_active)
     return false;
 
-  String fname = sd_generate_filename("scans", "scan", "jsonl");
-  sd_scan_log = SD.open(fname, FILE_WRITE);
-  if (!sd_scan_log) {
-    sd_errors++;
+  String fname = sdm_generate_filename("scans", "scan", "jsonl");
+  sdm_scan_log = SD.open(fname, FILE_WRITE);
+  if (!sdm_scan_log) {
+    sdm_errors++;
     return false;
   }
 
-  sd_scan_entries = 0;
-  sd_scan_active = true;
+  sdm_scan_entries = 0;
+  sdm_scan_active = true;
   return true;
 }
 
-static void sd_log_scan_entry(const char *type, const char *data) {
-  if (!sd_scan_active)
+static void sdm_log_scan_entry(const char *type, const char *data) {
+  if (!sdm_scan_active)
     return;
   char buf[256];
   snprintf(buf, sizeof(buf), "{\"ts\":%lu,\"type\":\"%s\",\"data\":%s}\n",
            (unsigned long)(millis() / 1000), type, data);
-  sd_scan_log.print(buf);
-  sd_scan_entries++;
-  if (sd_scan_entries % 50 == 0)
-    sd_scan_log.flush();
+  sdm_scan_log.print(buf);
+  sdm_scan_entries++;
+  if (sdm_scan_entries % 50 == 0)
+    sdm_scan_log.flush();
 }
 
-static void sd_stop_scan_log() {
-  if (!sd_scan_active)
+static void sdm_stop_scan_log() {
+  if (!sdm_scan_active)
     return;
-  sd_scan_log.flush();
-  sd_scan_log.close();
-  sd_scan_active = false;
+  sdm_scan_log.flush();
+  sdm_scan_log.close();
+  sdm_scan_active = false;
 }
 
 // Write arbitrary file (for reports, subghz recordings, etc.)
-static bool sd_write_file(const char *path, const uint8_t *data, size_t len) {
-  if (!sd_mounted && !sd_mount())
+static bool sdm_write_file(const char *path, const uint8_t *data, size_t len) {
+  if (!sdm_mounted && !sdm_mount())
     return false;
   File f = SD.open(path, FILE_WRITE);
   if (!f)
@@ -195,8 +195,8 @@ static bool sd_write_file(const char *path, const uint8_t *data, size_t len) {
   return true;
 }
 
-static bool sd_write_string(const char *path, const String &content) {
-  if (!sd_mounted && !sd_mount())
+static bool sdm_write_string(const char *path, const String &content) {
+  if (!sdm_mounted && !sdm_mount())
     return false;
   File f = SD.open(path, FILE_WRITE);
   if (!f)
@@ -207,8 +207,8 @@ static bool sd_write_string(const char *path, const String &content) {
 }
 
 // List files in a directory
-static String sd_list_dir(const char *dir) {
-  if (!sd_mounted)
+static String sdm_list_dir(const char *dir) {
+  if (!sdm_mounted)
     return "[]";
   File root = SD.open(dir);
   if (!root || !root.isDirectory())
@@ -229,13 +229,13 @@ static String sd_list_dir(const char *dir) {
 }
 
 // Delete a file
-static bool sd_delete_file(const char *path) {
-  if (!sd_mounted)
+static bool sdm_delete_file(const char *path) {
+  if (!sdm_mounted)
     return false;
   return SD.remove(path);
 }
 
-static void sd_routes() {
+static void sdm_routes() {
   extern WebServer server;
 
   server.on("/api/sd/status", HTTP_GET, []() {
@@ -243,60 +243,60 @@ static void sd_routes() {
       auth_reject();
       return;
     }
-    if (sd_mounted) {
-      sd_used_bytes = SD.usedBytes();
-      sd_total_bytes = SD.totalBytes();
+    if (sdm_mounted) {
+      sdm_used_bytes = SD.usedBytes();
+      sdm_total_bytes = SD.totalBytes();
     }
-    String j = "{\"mounted\":" + String(sd_mounted ? 1 : 0) +
-               ",\"total_mb\":" + String(sd_total_bytes / 1048576) +
-               ",\"used_mb\":" + String(sd_used_bytes / 1048576) +
-               ",\"pcap_active\":" + String(sd_pcap_active ? 1 : 0) +
-               ",\"pcap_packets\":" + String(sd_pcap_packets) +
-               ",\"scan_active\":" + String(sd_scan_active ? 1 : 0) +
-               ",\"scan_entries\":" + String(sd_scan_entries) + ",\"errors\":" + String(sd_errors) +
-               "}";
+    String j = "{\"mounted\":" + String(sdm_mounted ? 1 : 0) +
+               ",\"total_mb\":" + String(sdm_total_bytes / 1048576) +
+               ",\"used_mb\":" + String(sdm_used_bytes / 1048576) +
+               ",\"pcap_active\":" + String(sdm_pcap_active ? 1 : 0) +
+               ",\"pcap_packets\":" + String(sdm_pcap_packets) +
+               ",\"scan_active\":" + String(sdm_scan_active ? 1 : 0) +
+               ",\"scan_entries\":" + String(sdm_scan_entries) +
+               ",\"errors\":" + String(sdm_errors) + "}";
     server.send(200, "application/json", j);
   });
 
   server.on("/api/sd/mount", HTTP_POST, []() {
     if (!auth_check_post())
       return;
-    bool ok = sd_mount();
+    bool ok = sdm_mount();
     server.send(200, "application/json", ok ? "{\"ok\":1}" : "{\"ok\":0}");
   });
 
   server.on("/api/sd/unmount", HTTP_POST, []() {
     if (!auth_check_post())
       return;
-    sd_unmount();
+    sdm_unmount();
     server.send(200, "application/json", "{\"ok\":1}");
   });
 
   server.on("/api/sd/pcap/start", HTTP_POST, []() {
     if (!auth_check_post())
       return;
-    bool ok = sd_start_pcap();
+    bool ok = sdm_start_pcap();
     server.send(200, "application/json", ok ? "{\"ok\":1}" : "{\"ok\":0}");
   });
 
   server.on("/api/sd/pcap/stop", HTTP_POST, []() {
     if (!auth_check_post())
       return;
-    sd_stop_pcap();
-    server.send(200, "application/json", "{\"ok\":1,\"packets\":" + String(sd_pcap_packets) + "}");
+    sdm_stop_pcap();
+    server.send(200, "application/json", "{\"ok\":1,\"packets\":" + String(sdm_pcap_packets) + "}");
   });
 
   server.on("/api/sd/scan/start", HTTP_POST, []() {
     if (!auth_check_post())
       return;
-    bool ok = sd_start_scan_log();
+    bool ok = sdm_start_scan_log();
     server.send(200, "application/json", ok ? "{\"ok\":1}" : "{\"ok\":0}");
   });
 
   server.on("/api/sd/scan/stop", HTTP_POST, []() {
     if (!auth_check_post())
       return;
-    sd_stop_scan_log();
+    sdm_stop_scan_log();
     server.send(200, "application/json", "{\"ok\":1}");
   });
 
@@ -306,7 +306,7 @@ static void sd_routes() {
       return;
     }
     String dir = server.hasArg("dir") ? server.arg("dir") : "/phantom32";
-    server.send(200, "application/json", sd_list_dir(dir.c_str()));
+    server.send(200, "application/json", sdm_list_dir(dir.c_str()));
   });
 
   server.on("/api/sd/delete", HTTP_POST, []() {
@@ -316,7 +316,7 @@ static void sd_routes() {
       server.send(400, "application/json", "{\"ok\":0}");
       return;
     }
-    bool ok = sd_delete_file(server.arg("path").c_str());
+    bool ok = sdm_delete_file(server.arg("path").c_str());
     server.send(200, "application/json", ok ? "{\"ok\":1}" : "{\"ok\":0}");
   });
 
@@ -325,7 +325,7 @@ static void sd_routes() {
       auth_reject();
       return;
     }
-    if (!server.hasArg("path") || !sd_mounted) {
+    if (!server.hasArg("path") || !sdm_mounted) {
       server.send(400, "text/plain", "missing path or SD not mounted");
       return;
     }

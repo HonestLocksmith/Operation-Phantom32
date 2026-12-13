@@ -879,7 +879,7 @@ static void register_tools() {
                  "Automated wireless security assessment with HTML report.", 0, false, nullptr,
                  nullptr, pentest_routes, pentest_start, pentest_stop});
   tool_register({"sdcard", "SD Card", "SD card PCAP capture, scan logs, and file management.", 0,
-                 false, nullptr, nullptr, sd_routes, nullptr, nullptr});
+                 false, nullptr, nullptr, sdm_routes, nullptr, nullptr});
   tool_register({"plugins", "Plugin Engine",
                  "User-defined automation scripts — chain tools, loops, conditionals.", 0, false,
                  nullptr, nullptr, plugin_routes, nullptr, nullptr});
