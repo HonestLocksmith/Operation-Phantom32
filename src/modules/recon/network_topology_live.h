@@ -40,7 +40,8 @@ static TaskHandle_t ntl_task = nullptr;
 static NtlNode ntl_nodes[NTL_MAX_NODES];
 static NtlEdge ntl_edges[NTL_MAX_EDGES];
 static uint8_t ntl_node_count = 0;
-static uint16_t ntl_edge_count = 0;  // must exceed NTL_MAX_EDGES (256) so the full-table guard fires
+// must exceed NTL_MAX_EDGES (256) so the full-table guard fires
+static uint16_t ntl_edge_count = 0;
 static uint32_t ntl_scans = 0;
 static uint32_t ntl_errors = 0;
 static SemaphoreHandle_t ntl_mutex = nullptr;
