@@ -29,13 +29,11 @@ static int8_t subghz_tx_power = 10;     // dBm
 static float subghz_bandwidth = 58.0f;  // kHz
 
 // Capture buffer
-static constexpr int SUBGHZ_BUF_SIZE = 2048;
-static uint8_t subghz_rx_buf[SUBGHZ_BUF_SIZE];
 static volatile int subghz_rx_len = 0;
 
-// Signal recording for replay
-static constexpr int SUBGHZ_RECORD_MAX = 4096;
-static uint16_t subghz_recording[SUBGHZ_RECORD_MAX];
+// Signal recording for replay (heap-allocated on demand)
+static constexpr int SUBGHZ_RECORD_MAX = 2048;
+static uint16_t *subghz_recording = nullptr;
 static int subghz_record_len = 0;
 static bool subghz_recording_active = false;
 
@@ -145,7 +143,7 @@ static bool subghz_cc_detect() {
   if (subghz_miso < 0) {
     subghz_miso = 13;
   }
-  subghz_spi = new SPIClass(SPI2_HOST);
+  subghz_spi = new SPIClass(HSPI);
   subghz_spi->begin(subghz_sck, subghz_miso, subghz_mosi, subghz_cs);
 #else
   subghz_spi = &SPI;
@@ -220,7 +218,7 @@ static int8_t subghz_get_rssi() {
 static void IRAM_ATTR subghz_record_isr() {
   static uint32_t last_us = 0;
   uint32_t now_us = micros();
-  if (subghz_record_len < SUBGHZ_RECORD_MAX && subghz_recording_active) {
+  if (subghz_recording && subghz_record_len < SUBGHZ_RECORD_MAX && subghz_recording_active) {
     uint32_t delta = now_us - last_us;
     if (delta > 65535)
       delta = 65535;
@@ -230,6 +228,11 @@ static void IRAM_ATTR subghz_record_isr() {
 }
 
 static void subghz_start_record() {
+  if (!subghz_recording) {
+    subghz_recording = (uint16_t *)malloc(SUBGHZ_RECORD_MAX * sizeof(uint16_t));
+    if (!subghz_recording)
+      return;
+  }
   subghz_record_len = 0;
   subghz_recording_active = true;
   subghz_cc_strobe(CC1101_SRX);
@@ -242,9 +245,17 @@ static void subghz_stop_record() {
   subghz_cc_strobe(CC1101_SIDLE);
 }
 
+static void subghz_free_recording() {
+  if (subghz_recording) {
+    free(subghz_recording);
+    subghz_recording = nullptr;
+    subghz_record_len = 0;
+  }
+}
+
 // Replay recorded signal
 static void subghz_replay() {
-  if (subghz_record_len == 0)
+  if (subghz_record_len == 0 || !subghz_recording)
     return;
   subghz_cc_strobe(CC1101_SIDLE);
   subghz_cc_write_reg(CC1101_PKTCTRL0, 0x32);
@@ -345,6 +356,7 @@ static bool subghz_start(const String &q) {
 
 static void subghz_stop() {
   subghz_stop_record();
+  subghz_free_recording();
   subghz_running = false;
 }
 

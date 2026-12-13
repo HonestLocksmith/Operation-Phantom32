@@ -3,45 +3,31 @@
 #include <LittleFS.h>
 
 // Lightweight plugin/scripting engine for user-defined automation
-// Users upload simple scripts via the web dashboard that chain tool actions.
-// Script language: line-based commands, one per line:
-//   start <tool> [params]    — start a tool
-//   stop <tool>              — stop a tool
-//   wait <ms>                — delay execution
-//   set_freq <mhz>           — set sub-GHz frequency
-//   set_channel <ch>         — set WiFi channel
-//   log <message>            — write to plugin log
-//   loop <count>             — repeat next N lines, count times
-//   end                      — end loop block
-//   if_running <tool>        — execute next line only if tool running
-//   if_not_running <tool>    — execute next line only if tool not running
+// Scripts live on LittleFS (/plugins/*.txt) and are loaded into RAM only when
+// running, keeping static DRAM usage near zero.
 
 static constexpr int PLUGIN_MAX_SCRIPTS = 16;
-static constexpr int PLUGIN_MAX_LINES = 64;
-static constexpr int PLUGIN_MAX_LINE_LEN = 128;
-static constexpr int PLUGIN_LOG_SIZE = 2048;
+static constexpr int PLUGIN_RUN_MAX_LINES = 32;
+static constexpr int PLUGIN_RUN_MAX_LINE = 96;
 
-struct PluginScript {
+struct PluginMeta {
   char name[32];
-  char lines[PLUGIN_MAX_LINES][PLUGIN_MAX_LINE_LEN];
   int line_count;
   bool enabled;
-  bool autorun;
 };
 
-static PluginScript plugin_scripts[PLUGIN_MAX_SCRIPTS];
+static PluginMeta plugin_meta[PLUGIN_MAX_SCRIPTS];
 static int plugin_script_count = 0;
 static bool plugin_running = false;
 static int plugin_current = -1;
-static int plugin_pc = 0;
 static String plugin_log;
 static TaskHandle_t plugin_task = nullptr;
 static uint32_t plugin_exec_count = 0;
 static uint32_t plugin_errors = 0;
 
 static void plugin_log_msg(const char *msg) {
-  if (plugin_log.length() > PLUGIN_LOG_SIZE)
-    plugin_log = plugin_log.substring(plugin_log.length() - (PLUGIN_LOG_SIZE / 2));
+  if (plugin_log.length() > 2048)
+    plugin_log = plugin_log.substring(plugin_log.length() - 1024);
   plugin_log += "[" + String(millis() / 1000) + "] " + msg + "\n";
   Serial.printf("[plugin] %s\n", msg);
 }
@@ -68,14 +54,12 @@ static bool plugin_exec_line(const char *line) {
       plugin_errors++;
     }
     return ok;
-
   } else if (l.startsWith("stop ")) {
     String slug = l.substring(5);
     slug.trim();
     plugin_log_msg(("stop " + slug).c_str());
     tool_stop(slug.c_str());
     return true;
-
   } else if (l.startsWith("wait ")) {
     uint32_t ms = l.substring(5).toInt();
     if (ms > 300000)
@@ -83,7 +67,6 @@ static bool plugin_exec_line(const char *line) {
     plugin_log_msg(("wait " + String(ms) + "ms").c_str());
     vTaskDelay(pdMS_TO_TICKS(ms));
     return true;
-
   } else if (l.startsWith("set_channel ")) {
     uint8_t ch = l.substring(12).toInt();
     if (ch >= 1 && ch <= 14) {
@@ -91,18 +74,17 @@ static bool plugin_exec_line(const char *line) {
       plugin_log_msg(("channel=" + String(ch)).c_str());
     }
     return true;
-
   } else if (l.startsWith("log ")) {
     plugin_log_msg(l.substring(4).c_str());
     return true;
-
   } else {
-    plugin_log_msg(("unknown command: " + l).c_str());
+    plugin_log_msg(("unknown: " + l).c_str());
     plugin_errors++;
     return false;
   }
 }
 
+// Load script from flash into heap-allocated line buffer for execution
 static void plugin_run_task(void *pv) {
   int idx = (int)(intptr_t)pv;
   if (idx < 0 || idx >= plugin_script_count) {
@@ -112,80 +94,109 @@ static void plugin_run_task(void *pv) {
     return;
   }
 
-  PluginScript &s = plugin_scripts[idx];
   plugin_current = idx;
-  plugin_pc = 0;
-  plugin_log_msg(("=== Running: " + String(s.name) + " ===").c_str());
+  plugin_log_msg(("=== Running: " + String(plugin_meta[idx].name) + " ===").c_str());
 
-  while (plugin_pc < s.line_count && plugin_running) {
-    String line = String(s.lines[plugin_pc]);
+  // Load script from flash
+  String path = "/plugins/" + String(plugin_meta[idx].name) + ".txt";
+  File f = LittleFS.open(path, "r");
+  if (!f) {
+    plugin_log_msg("ERROR: cannot open script file");
+    plugin_running = false;
+    plugin_current = -1;
+    plugin_task = nullptr;
+    vTaskDelete(nullptr);
+    return;
+  }
+
+  // Read lines into temp heap buffer
+  char (*lines)[PLUGIN_RUN_MAX_LINE] =
+      (char (*)[PLUGIN_RUN_MAX_LINE])malloc(PLUGIN_RUN_MAX_LINES * PLUGIN_RUN_MAX_LINE);
+  if (!lines) {
+    f.close();
+    plugin_log_msg("ERROR: out of memory");
+    plugin_running = false;
+    plugin_current = -1;
+    plugin_task = nullptr;
+    vTaskDelete(nullptr);
+    return;
+  }
+
+  int lc = 0;
+  while (f.available() && lc < PLUGIN_RUN_MAX_LINES) {
+    String line = f.readStringUntil('\n');
+    line.trim();
+    if (line.length() > 0 && (int)line.length() < PLUGIN_RUN_MAX_LINE) {
+      strncpy(lines[lc], line.c_str(), PLUGIN_RUN_MAX_LINE - 1);
+      lines[lc][PLUGIN_RUN_MAX_LINE - 1] = '\0';
+      lc++;
+    }
+  }
+  f.close();
+
+  int pc = 0;
+  while (pc < lc && plugin_running) {
+    String line = String(lines[pc]);
     line.trim();
 
-    // Handle loop
     if (line.startsWith("loop ")) {
       int count = line.substring(5).toInt();
       if (count <= 0 || count > 1000)
         count = 1;
-      int loop_start = plugin_pc + 1;
-      int loop_end = -1;
-
-      // Find matching 'end'
+      int ls = pc + 1;
+      int le = -1;
       int depth = 1;
-      for (int j = loop_start; j < s.line_count; j++) {
-        String jl = String(s.lines[j]);
+      for (int j = ls; j < lc; j++) {
+        String jl = String(lines[j]);
         jl.trim();
         if (jl.startsWith("loop "))
           depth++;
         if (jl == "end") {
-          depth--;
-          if (depth == 0) {
-            loop_end = j;
+          if (--depth == 0) {
+            le = j;
             break;
           }
         }
       }
-      if (loop_end < 0) {
+      if (le < 0) {
         plugin_log_msg("ERROR: loop without end");
         plugin_errors++;
         break;
       }
-
-      for (int rep = 0; rep < count && plugin_running; rep++) {
-        for (int j = loop_start; j < loop_end && plugin_running; j++) {
-          plugin_exec_line(s.lines[j]);
-        }
-      }
-      plugin_pc = loop_end + 1;
+      for (int rep = 0; rep < count && plugin_running; rep++)
+        for (int j = ls; j < le && plugin_running; j++)
+          plugin_exec_line(lines[j]);
+      pc = le + 1;
       continue;
     }
 
-    // Handle conditionals
     if (line.startsWith("if_running ") || line.startsWith("if_not_running ")) {
-      bool negate = line.startsWith("if_not_running ");
-      String slug = line.substring(negate ? 15 : 11);
+      bool neg = line.startsWith("if_not_running ");
+      String slug = line.substring(neg ? 15 : 11);
       slug.trim();
-      bool is_active = g_active && strcmp(g_active, slug.c_str()) == 0;
-      if (negate)
-        is_active = !is_active;
-      if (is_active && plugin_pc + 1 < s.line_count) {
-        plugin_pc++;
-        plugin_exec_line(s.lines[plugin_pc]);
+      bool active = g_active && strcmp(g_active, slug.c_str()) == 0;
+      if (neg)
+        active = !active;
+      if (active && pc + 1 < lc) {
+        pc++;
+        plugin_exec_line(lines[pc]);
       }
-      plugin_pc++;
+      pc++;
       continue;
     }
 
     if (line == "end") {
-      plugin_pc++;
+      pc++;
       continue;
     }
 
     plugin_exec_line(line.c_str());
-    plugin_pc++;
+    pc++;
   }
 
+  free(lines);
   plugin_exec_count++;
-  plugin_log_msg(("=== Done: " + String(s.name) + " ===").c_str());
+  plugin_log_msg(("=== Done: " + String(plugin_meta[idx].name) + " ===").c_str());
   plugin_running = false;
   plugin_current = -1;
   plugin_task = nullptr;
@@ -209,7 +220,7 @@ static void plugin_stop_script() {
 static bool plugin_save(const char *name, const String &code) {
   int idx = -1;
   for (int i = 0; i < plugin_script_count; i++) {
-    if (strcmp(plugin_scripts[i].name, name) == 0) {
+    if (strcmp(plugin_meta[i].name, name) == 0) {
       idx = i;
       break;
     }
@@ -220,43 +231,36 @@ static bool plugin_save(const char *name, const String &code) {
     idx = plugin_script_count++;
   }
 
-  PluginScript &s = plugin_scripts[idx];
-  strncpy(s.name, name, sizeof(s.name) - 1);
-  s.name[sizeof(s.name) - 1] = '\0';
-  s.line_count = 0;
-  s.enabled = true;
-  s.autorun = false;
+  strncpy(plugin_meta[idx].name, name, sizeof(plugin_meta[idx].name) - 1);
+  plugin_meta[idx].name[sizeof(plugin_meta[idx].name) - 1] = '\0';
+  plugin_meta[idx].enabled = true;
 
-  int start = 0;
-  while (start < (int)code.length() && s.line_count < PLUGIN_MAX_LINES) {
-    int nl = code.indexOf('\n', start);
+  // Count lines
+  int lc = 0;
+  int pos = 0;
+  while (pos < (int)code.length()) {
+    int nl = code.indexOf('\n', pos);
     if (nl < 0)
       nl = code.length();
-    String line = code.substring(start, nl);
-    line.trim();
-    if (line.length() > 0 && (int)line.length() < PLUGIN_MAX_LINE_LEN) {
-      strncpy(s.lines[s.line_count], line.c_str(), PLUGIN_MAX_LINE_LEN - 1);
-      s.lines[s.line_count][PLUGIN_MAX_LINE_LEN - 1] = '\0';
-      s.line_count++;
-    }
-    start = nl + 1;
+    if (nl - pos > 0)
+      lc++;
+    pos = nl + 1;
   }
+  plugin_meta[idx].line_count = lc;
 
-  // Persist to LittleFS
   String path = "/plugins/" + String(name) + ".txt";
   File f = LittleFS.open(path, "w");
   if (f) {
     f.print(code);
     f.close();
   }
-
   return true;
 }
 
 static bool plugin_delete(const char *name) {
   int idx = -1;
   for (int i = 0; i < plugin_script_count; i++) {
-    if (strcmp(plugin_scripts[i].name, name) == 0) {
+    if (strcmp(plugin_meta[i].name, name) == 0) {
       idx = i;
       break;
     }
@@ -268,7 +272,7 @@ static bool plugin_delete(const char *name) {
   LittleFS.remove(path);
 
   for (int i = idx; i < plugin_script_count - 1; i++)
-    plugin_scripts[i] = plugin_scripts[i + 1];
+    plugin_meta[i] = plugin_meta[i + 1];
   plugin_script_count--;
   return true;
 }
@@ -287,13 +291,21 @@ static void plugin_load_all() {
     String fname = String(f.name());
     if (fname.endsWith(".txt")) {
       String name = fname.substring(0, fname.length() - 4);
-      // Strip leading path
       int sl = name.lastIndexOf('/');
       if (sl >= 0)
         name = name.substring(sl + 1);
 
-      String code = f.readString();
-      plugin_save(name.c_str(), code);
+      if (plugin_script_count < PLUGIN_MAX_SCRIPTS) {
+        int idx = plugin_script_count++;
+        strncpy(plugin_meta[idx].name, name.c_str(), 31);
+        plugin_meta[idx].name[31] = '\0';
+        plugin_meta[idx].enabled = true;
+        plugin_meta[idx].line_count = 0;
+        while (f.available()) {
+          f.readStringUntil('\n');
+          plugin_meta[idx].line_count++;
+        }
+      }
     }
     f = dir.openNextFile();
   }
@@ -308,20 +320,18 @@ static void plugin_routes() {
       auth_reject();
       return;
     }
-    String j =
-        "{\"count\":" + String(plugin_script_count) +
-        ",\"running\":" + String(plugin_running ? 1 : 0) + ",\"current\":" +
-        String(plugin_current >= 0 ? String("\"") + plugin_scripts[plugin_current].name + "\""
-                                   : "null") +
-        ",\"exec_count\":" + String(plugin_exec_count) + ",\"errors\":" + String(plugin_errors) +
-        ",\"scripts\":[";
+    String j = "{\"count\":" + String(plugin_script_count) +
+               ",\"running\":" + String(plugin_running ? 1 : 0) + ",\"current\":" +
+               String(plugin_current >= 0 ? String("\"") + plugin_meta[plugin_current].name + "\""
+                                          : "null") +
+               ",\"exec_count\":" + String(plugin_exec_count) +
+               ",\"errors\":" + String(plugin_errors) + ",\"scripts\":[";
     for (int i = 0; i < plugin_script_count; i++) {
       if (i)
         j += ",";
-      j += "{\"name\":\"" + String(plugin_scripts[i].name) + "\"" +
-           ",\"lines\":" + String(plugin_scripts[i].line_count) +
-           ",\"enabled\":" + String(plugin_scripts[i].enabled ? 1 : 0) +
-           ",\"autorun\":" + String(plugin_scripts[i].autorun ? 1 : 0) + "}";
+      j += "{\"name\":\"" + String(plugin_meta[i].name) +
+           "\",\"lines\":" + String(plugin_meta[i].line_count) +
+           ",\"enabled\":" + String(plugin_meta[i].enabled ? 1 : 0) + "}";
     }
     j += "]}";
     server.send(200, "application/json", j);
@@ -336,21 +346,16 @@ static void plugin_routes() {
       server.send(400, "application/json", "{\"ok\":0}");
       return;
     }
-    String name = server.arg("name");
-    for (int i = 0; i < plugin_script_count; i++) {
-      if (name == plugin_scripts[i].name) {
-        String code = "";
-        for (int j = 0; j < plugin_scripts[i].line_count; j++) {
-          if (j)
-            code += "\n";
-          code += plugin_scripts[i].lines[j];
-        }
-        server.send(200, "application/json",
-                    "{\"ok\":1,\"name\":\"" + name + "\",\"code\":\"" + code + "\"}");
-        return;
-      }
+    String path = "/plugins/" + server.arg("name") + ".txt";
+    File f = LittleFS.open(path, "r");
+    if (!f) {
+      server.send(404, "application/json", "{\"ok\":0}");
+      return;
     }
-    server.send(404, "application/json", "{\"ok\":0}");
+    String code = f.readString();
+    f.close();
+    server.send(200, "application/json",
+                "{\"ok\":1,\"name\":\"" + server.arg("name") + "\",\"code\":\"" + code + "\"}");
   });
 
   server.on("/api/plugins/save", HTTP_POST, []() {
@@ -385,7 +390,7 @@ static void plugin_routes() {
     }
     String name = server.arg("name");
     for (int i = 0; i < plugin_script_count; i++) {
-      if (name == plugin_scripts[i].name) {
+      if (name == plugin_meta[i].name) {
         bool ok = plugin_start_script(i);
         server.send(200, "application/json", ok ? "{\"ok\":1}" : "{\"ok\":0,\"error\":\"busy\"}");
         return;
@@ -417,7 +422,6 @@ static void plugin_routes() {
       server.send(400, "application/json", "{\"ok\":0}");
       return;
     }
-    // First line is the script name
     int nl = body.indexOf('\n');
     if (nl < 0) {
       server.send(400, "application/json", "{\"ok\":0,\"error\":\"need name on first line\"}");
