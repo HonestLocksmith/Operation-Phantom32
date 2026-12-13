@@ -1,0 +1,31 @@
+# Normalize line endings to LF in the repo; let Git handle checkout per-OS.
+* text=auto eol=lf
+
+# Source and config are text.
+*.c      text
+*.h      text
+*.cpp    text
+*.hpp    text
+*.ino    text
+*.py     text
+*.md     text
+*.yml    text
+*.yaml   text
+*.json   text
+*.ini    text
+*.csv    text
+*.cff    text
+*.svg    text
+
+# Binary assets — never touch EOL, never diff as text.
+*.bin    binary
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.ico    binary
+*.gz     binary
+*.zip    binary
+
+# Keep generated/vendored files out of language stats and collapsed in diffs.
+coverage*.info    linguist-generated=true
+docs/route-inventory.json linguist-generated=true
