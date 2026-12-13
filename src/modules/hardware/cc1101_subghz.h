@@ -15,7 +15,6 @@ static uint32_t subghz_errors = 0;
 // CC1101 pin config
 static int subghz_cs = 5;
 static int subghz_gdo0 = 4;
-static int subghz_gdo2 = 2;
 static int subghz_sck = -1;
 static int subghz_mosi = -1;
 static int subghz_miso = -1;
@@ -23,10 +22,6 @@ static bool subghz_detected = false;
 
 // Radio state
 static float subghz_freq_mhz = 433.92f;
-static uint8_t subghz_modulation = 0;   // 0=ASK/OOK, 1=2-FSK, 2=GFSK, 3=MSK
-static float subghz_datarate = 1.0f;    // kbps
-static int8_t subghz_tx_power = 10;     // dBm
-static float subghz_bandwidth = 58.0f;  // kHz
 
 // Capture buffer
 static volatile int subghz_rx_len = 0;

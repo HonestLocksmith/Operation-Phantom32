@@ -479,9 +479,16 @@ static bool devt_start(const String &) {
   g_dt_alert_head = 0;
   g_dt_rx_total = 0;
   g_dt_new_devices = 0;
-  memset(g_dt_devs, 0, sizeof(g_dt_devs));
-  memset(g_dt_aps, 0, sizeof(g_dt_aps));
-  memset(g_dt_alerts, 0, sizeof(g_dt_alerts));
+  // In PSRAM builds g_dt_* are heap pointers (psram_alloc_all() halts at boot
+  // if these fail, so they are non-null here); the guard makes that explicit to
+  // the compiler and uses the full element size rather than the pointer size.
+#ifdef BOARD_HAS_PSRAM
+  if (!g_dt_devs || !g_dt_aps || !g_dt_alerts)
+    return false;
+#endif
+  memset(g_dt_devs, 0, sizeof(DtDevice) * DT_MAX_DEVICES);
+  memset(g_dt_aps, 0, sizeof(DtAP) * DT_MAX_APS);
+  memset(g_dt_alerts, 0, sizeof(DtAlert) * DT_MAX_ALERTS);
   if (!g_dt_mutex)
     g_dt_mutex = xSemaphoreCreateMutex();
   wifi_promiscuous_filter_t flt = {};

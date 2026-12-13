@@ -69,7 +69,6 @@ static String diag_channel() {
 
 // RSSI histogram — buckets every 10 dBm from -100 to 0
 static String diag_heatmap() {
-  extern int apCount;
   extern String scanJson;
   // derive from WiFi.scanNetworks recent
   int buckets[11] = {0};

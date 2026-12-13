@@ -359,7 +359,10 @@ inline void das_routes() {
   server.on("/api/das/clear", HTTP_POST, []() {
     if (!auth_check_post())
       return;
-    memset(&g_das, 0, sizeof(g_das));
+#ifdef BOARD_HAS_PSRAM
+    if (_g_das_raw)  // heap-backed in PSRAM builds; non-null post-boot
+#endif
+      memset(&g_das, 0, sizeof(g_das));
     server.send(200, "application/json", "{\"ok\":true}");
   });
 }

@@ -6,7 +6,6 @@
 // SD Card manager for persistent PCAP captures, scan logs, and pentest reports
 // Auto-detects SD card on SPI bus. Creates directory structure on first mount.
 
-static bool sdm_running = false;
 static bool sdm_mounted = false;
 static uint32_t sdm_errors = 0;
 static int sdm_cs_pin = 5;

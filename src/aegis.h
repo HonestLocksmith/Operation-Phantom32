@@ -117,7 +117,7 @@ ApInfo *apFind(const uint8_t *b) {
       }
   }
   ApInfo *a = &apinfo[fi];
-  memset(a, 0, sizeof(ApInfo));
+  *a = ApInfo{};  // value-init (ApInfo is non-trivial); fields set below override defaults
   memcpy(a->bssid, b, 6);
   a->used = true;
   a->rmin = 0;

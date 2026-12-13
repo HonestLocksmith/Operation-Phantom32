@@ -18,8 +18,6 @@ extern WebServer server;
 // RSSI histogram bucket boundaries (in dBm): -100..-90, -90..-80, ..., -30..-20
 static const int8_t SHM_BUCKET_LOW[] = {-100, -90, -80, -70, -65, -60, -55, -50, -45, -40};
 static const int8_t SHM_BUCKET_HIGH[] = {-90, -80, -70, -65, -60, -55, -50, -45, -40, -20};
-static const char *SHM_BUCKET_LABEL[] = {"<-90",    "-90/-80", "-80/-70", "-70/-65", "-65/-60",
-                                         "-60/-55", "-55/-50", "-50/-45", "-45/-40", ">-40"};
 
 // Band classification
 enum ShmBand : uint8_t {

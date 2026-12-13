@@ -17,7 +17,7 @@ static void board_routes() {
     int i2c_sda = 21, i2c_scl = 22;
     int spi_clk = 18, spi_mosi = 23, spi_cs = 5;
     int uart_rx = 16, uart_tx = 17;
-    bool has_psram = false, has_bt5 = false;
+    bool has_bt5 = false;
 
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
     model = "ESP32-S3";
@@ -30,7 +30,6 @@ static void board_routes() {
     spi_cs = 10;
     uart_rx = 44;
     uart_tx = 43;
-    has_psram = (ci.features & CHIP_FEATURE_EMB_PSRAM) != 0;
 #elif defined(CONFIG_IDF_TARGET_ESP32S2)
     model = "ESP32-S2";
     i2c_sda = 8; i2c_scl = 9;
@@ -42,7 +41,6 @@ static void board_routes() {
     uart_rx = 20; uart_tx = 21;
 #elif defined(BOARD_HAS_PSRAM)
     model = "ESP32-WROVER";
-    has_psram = true;
 #else
     model = "ESP32";
 #endif

@@ -520,7 +520,6 @@ static void pw_rx(void *buf, wifi_promiscuous_pkt_type_t type) {
 static void pw_run_task(void *) {
   static const uint8_t BC[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
   uint8_t fbuf[64];
-  uint32_t phase_start;
 
   pw_log_add("Pwnface v2 awakens. Personality=%u", pw_personality);
   pw_log_add("UCB-Tuned + Thompson Sampling hybrid");
@@ -539,7 +538,6 @@ static void pw_run_task(void *) {
     pw_snap_beacon = 0;
     pw_snap_eapol = 0;
     pw_snap_data = 0;
-    phase_start = millis();
     vTaskDelay(pdMS_TO_TICKS(500));
     uint16_t beacons = pw_snap_beacon;
     pw_chans[ci].beacons += beacons;

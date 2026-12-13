@@ -79,8 +79,14 @@ class RouteRegistry {
     r.rateLimit = rateLimit;
     r.rateLimitPerMinute = rateLimitPerMinute;
     r.inputValidation = inputValidation;
-    if (description)
+#ifdef PHANTOM32_LITE
+    r.description[0] = '\0';  // descriptions disabled in LITE (RR_DESC_LEN == 1)
+#else
+    if (description) {
       strncpy(r.description, description, RR_DESC_LEN - 1);
+      r.description[RR_DESC_LEN - 1] = '\0';  // strncpy may not null-terminate
+    }
+#endif
     r.valid = true;
 
     // Enforce: POST/PUT/DELETE with auth should require CSRF

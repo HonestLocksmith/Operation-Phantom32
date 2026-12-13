@@ -348,7 +348,6 @@ static void et_tick() {
 static String et_status_json() {
   const char *snames[] = {"idle", "starting", "running", "stopping"};
   const char *pmodes[] = {"none", "generic", "router", "isp"};
-  char mac_str[18];
   String j = "{";
   j += "\"state\":\"";
   j += snames[g_et.state];

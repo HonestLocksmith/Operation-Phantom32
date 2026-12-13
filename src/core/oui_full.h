@@ -1226,7 +1226,6 @@ static const OuiFullEntry *ouf_lookup(const uint8_t mac[6]) {
         OUF_TABLE[i].prefix[2] == mac[2]) {
       g_ouf_stats.hits++;
       // Track per-vendor stats
-      OufRegion rgn = OUF_TABLE[i].region;
       const char *v = OUF_TABLE[i].vendor;
       if (strncmp(v, "Apple", 5) == 0)
         g_ouf_stats.apple_seen++;

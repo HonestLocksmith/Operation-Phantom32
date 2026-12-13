@@ -40,7 +40,7 @@ static TaskHandle_t ntl_task = nullptr;
 static NtlNode ntl_nodes[NTL_MAX_NODES];
 static NtlEdge ntl_edges[NTL_MAX_EDGES];
 static uint8_t ntl_node_count = 0;
-static uint8_t ntl_edge_count = 0;
+static uint16_t ntl_edge_count = 0;  // must exceed NTL_MAX_EDGES (256) so the full-table guard fires
 static uint32_t ntl_scans = 0;
 static uint32_t ntl_errors = 0;
 static SemaphoreHandle_t ntl_mutex = nullptr;
@@ -73,7 +73,7 @@ static int ntl_add_node(const uint8_t *mac, NtlNodeType type, int8_t rssi, uint8
 }
 
 static void ntl_add_edge(uint8_t src, uint8_t dst, int8_t rssi) {
-  for (uint8_t i = 0; i < ntl_edge_count; i++) {
+  for (uint16_t i = 0; i < ntl_edge_count; i++) {
     if ((ntl_edges[i].src == src && ntl_edges[i].dst == dst) ||
         (ntl_edges[i].src == dst && ntl_edges[i].dst == src)) {
       ntl_edges[i].rssi = rssi;
@@ -180,7 +180,7 @@ static void ntl_routes() {
                 ",\"ch\":" + String(ntl_nodes[i].channel) + "}";
       }
       json += "],\"edges\":[";
-      for (uint8_t i = 0; i < ntl_edge_count; i++) {
+      for (uint16_t i = 0; i < ntl_edge_count; i++) {
         if (i)
           json += ",";
         json += "{\"src\":" + String(ntl_edges[i].src) + ",\"dst\":" + String(ntl_edges[i].dst) +

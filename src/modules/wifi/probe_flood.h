@@ -255,7 +255,10 @@ inline void pfl_routes() {
   server.on("/api/pfl/clear", HTTP_POST, []() {
     if (!auth_check_post())
       return;
-    memset(&g_pfl, 0, sizeof(g_pfl));
+#ifdef BOARD_HAS_PSRAM
+    if (_g_pfl_raw)  // heap-backed in PSRAM builds; non-null post-boot
+#endif
+      memset(&g_pfl, 0, sizeof(g_pfl));
     server.send(200, "application/json", "{\"ok\":true}");
   });
 }
