@@ -235,7 +235,6 @@ void test_multiple_failures_state_transitions(void) {
 
 void test_simulated_power_loss_scenario(void) {
   SimulationEngine sim;
-  FaultInjector fi;
 
   sim.createScenario("power_loss_during_write", "NVS write interrupted by power loss", 5000);
   sim.addScenarioEvent("power_loss_during_write", SimEventType::CONFIG_CHANGE, "nvs", "begin_write",
@@ -253,7 +252,6 @@ void test_simulated_power_loss_scenario(void) {
 }
 
 void test_memory_pressure_scenario(void) {
-  SimulationEngine sim;
   FaultInjector fi;
 
   fi.addFault(FaultType::MEMORY_PRESSURE, "heap", "Low memory condition", 100, 500);

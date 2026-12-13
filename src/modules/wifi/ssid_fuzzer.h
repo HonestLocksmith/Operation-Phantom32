@@ -86,20 +86,24 @@ static const FuzzEntry FUZZ_LONG[] = {
 };
 #define FUZZ_LONG_STATIC 7
 
+// NOTE: control bytes that are followed by an ASCII letter use octal escapes
+// (e.g. "\007Bell"), not hex. A \xNN escape greedily consumes every following
+// hex digit, so "\x07Bell" would parse as the single code point U+07BE. Octal
+// escapes stop after at most 3 digits, keeping each control byte one byte.
 static const FuzzEntry FUZZ_CTRL[] = {
     {"nul", "\x00", 1},
     {"soh", "\x01Test", 0},
-    {"bel", "\x07Bell\x07", 0},
-    {"bs", "\x08BS", 0},
+    {"bel", "\007Bell\007", 0},
+    {"bs", "\010BS", 0},
     {"tab", "\x09Tab", 0},
-    {"lf", "Line\x0AFeed", 0},
+    {"lf", "Line\012Feed", 0},
     {"cr", "CR\x0D", 0},
-    {"esc", "\x1BESC", 0},
-    {"del", "\x7FDEL", 0},
+    {"esc", "\033ESC", 0},
+    {"del", "\177DEL", 0},
     {"high-c0", "\x1F\x1E\x1D", 0},
     {"c1-80", "\xC2\x80", 0},
     {"c1-9f", "\xC2\x9F", 0},
-    {"mixed-ctrl", "A\x01B\x02C", 0},
+    {"mixed-ctrl", "A\001B\002C", 0},
     {"all-ctrl", "\x01\x02\x03\x04\x05\x06\x07\x08", 8},
 };
 static const int FUZZ_CTRL_COUNT = sizeof(FUZZ_CTRL) / sizeof(FUZZ_CTRL[0]);

@@ -957,7 +957,7 @@ static String cli_table_sep(const int widths[], int ncols) {
   String s = "> ";
   for (int i = 0; i < ncols; i++) {
     for (int j = 0; j < widths[i] + 1; j++)
-      s += '─';
+      s += "─";
     if (i < ncols - 1)
       s += "┼─";
   }
