@@ -106,13 +106,17 @@ uint16_t g_seq = 0;
 #include "modules/recon/skimmer_detector.h"
 #include "modules/recon/deauth_detector.h"
 #include "modules/recon/network_topology_live.h"
+#ifndef PHANTOM32_LITE
 #include "modules/recon/pentest_report.h"
+#endif
 
 // ---- Hardware modules ----
 #include "modules/hardware/i2c_sniff.h"
 #include "modules/hardware/spi_sniff.h"
 #include "modules/hardware/uart_bridge.h"
+#ifndef PHANTOM32_LITE
 #include "modules/hardware/cc1101_subghz.h"
+#endif
 
 // ---- Display & Input ----
 #include "hal/display_driver.h"
@@ -130,8 +134,10 @@ static BrowserFlasher *g_browser_flasher;
 #include "modules/system/pcap_export.h"
 #include "modules/system/ota_updater.h"
 #include "modules/system/workflow_chain.h"
+#ifndef PHANTOM32_LITE
 #include "modules/system/sdcard_manager.h"
 #include "modules/system/plugin_engine.h"
+#endif
 
 // ---- Extended analytical modules (all sessions) ----
 #include "extended_modules.h"
@@ -872,6 +878,7 @@ static void register_tools() {
   tool_register({"devtrack", "Device Tracker",
                  "Passive 802.11 device fingerprinting — vendor, type, probes, RSSI history.", 1,
                  true, nullptr, nullptr, devt_routes, devt_start, devt_stop});
+#ifndef PHANTOM32_LITE
   tool_register({"subghz", "Sub-GHz Radio",
                  "CC1101 433/868/915 MHz — RX/TX, signal replay, freq scan, jammer detection.", 0,
                  false, nullptr, nullptr, subghz_routes, subghz_start, subghz_stop});
@@ -883,6 +890,7 @@ static void register_tools() {
   tool_register({"plugins", "Plugin Engine",
                  "User-defined automation scripts — chain tools, loops, conditionals.", 0, false,
                  nullptr, nullptr, plugin_routes, nullptr, nullptr});
+#endif
 }
 
 // ============================================================
@@ -1367,7 +1375,9 @@ void setup() {
   }
 
   // ---- Load user plugins from flash ----
+#ifndef PHANTOM32_LITE
   plugin_load_all();
+#endif
 
   Serial.println("[doom] ========================================");
   Serial.println("[doom] Ready!");

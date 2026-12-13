@@ -113,6 +113,8 @@ One-click wireless security assessment that generates an HTML report:
 
 Boards with PSRAM (WROVER, S3) also get: per-tool TX graphs, per-BSSID RSSI history, sequence number tracking, STA/AP association tracking, and scan result caching.
 
+The four features above — Sub-GHz radio, SD card logging, plugin scripting, and pentest reports — are also PSRAM-only. They add too much flash to fit the non-PSRAM (LITE) boards within budget, so they are compiled in only on WROVER and S3-class boards.
+
 ---
 
 ## Security
@@ -148,7 +150,7 @@ Works on any ESP32 board with 4MB flash. Tested on 13 boards:
 | M5Stack CoreS3 | ESP32-S3 | 8MB | CI builds |
 | Seeed XIAO C3 | ESP32-C3 | No | CI builds |
 
-Boards without PSRAM run in LITE mode — all tools work, analytics are disabled, pool sizes are halved to fit in 320KB DRAM. See [docs/memory-constraints.md](./docs/memory-constraints.md) for the full breakdown.
+Boards without PSRAM run in LITE mode — core tools work, but analytics, Sub-GHz, SD logging, plugin scripting, and pentest reports are compiled out, and pool sizes are halved to fit in 320KB DRAM. See [docs/memory-constraints.md](./docs/memory-constraints.md) for the full breakdown.
 
 ---
 
