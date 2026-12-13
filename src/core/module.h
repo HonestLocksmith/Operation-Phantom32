@@ -20,7 +20,7 @@ struct ToolModule {
   void (*stop)();
 };
 
-#define MAX_TOOLS 32
+#define MAX_TOOLS 48
 static ToolModule g_tools[MAX_TOOLS];
 static int g_tool_count = 0;
 static const char *g_active = nullptr;

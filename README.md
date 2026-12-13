@@ -36,6 +36,10 @@ I got tired of switching between Marauder, GhostESP, and other firmwares just to
 | Skimmer detector | **Yes** | No | No | No |
 | AirTag scanner | **Yes** | No | No | No |
 | PCAP export | **Yes** | No | Yes | No |
+| Sub-GHz (CC1101) | **Yes** | No | No | No |
+| SD card logging | **Yes** | No | No | No |
+| Plugin scripting | **Yes** | No | No | No |
+| Pentest reports | **Yes** | No | No | No |
 
 **What it doesn't do:**
 - Not faster or stealthier than other tools at any specific technique — limited by the ESP32's WiFi stack
@@ -68,6 +72,42 @@ On-device UI for boards with screens or buttons — no phone/laptop needed to na
 - **TFT support** (ST7789/ILI9341) — M5Stack Cardputer, T-Display, T-Display-S3, M5Stack Core/Core2/CoreS3
 - **Button navigation** — 3-button (up/down/select) on M5Stack, single-button (short=cycle, long=select) on other boards
 - **Menu system** — browse tools, start/stop them, view network info, heap usage, device stats
+
+### Sub-GHz Radio (CC1101)
+
+Wire up a CC1101 module ($3) and get 433/868/915 MHz capabilities:
+
+- **Raw RX/TX** — receive and transmit on any frequency between 300-928 MHz
+- **Signal recording & replay** — capture a signal and retransmit it
+- **Frequency scanner** — sweep a range and visualize RSSI across the spectrum
+- **Jammer detection** — monitors for sustained high-power interference
+
+### SD Card Logging
+
+Plug in an SD card for persistent storage beyond flash:
+
+- **PCAP capture to SD** — full packet captures saved as standard .pcap files
+- **Scan logging** — JSON-lines log of all scan results with timestamps
+- **File browser** — list, download, and delete files from the web dashboard
+- **Report storage** — pentest reports saved to SD for later retrieval
+
+### Plugin Scripting Engine
+
+Write your own automation scripts and upload them from the web dashboard:
+
+- **Simple line-based language** — `start`, `stop`, `wait`, `loop`, `if_running`
+- **Chain tool actions** — start a deauth for 10 seconds, stop it, switch to beacon spam
+- **Persistent storage** — scripts saved to flash, survive reboots
+- **Up to 16 scripts** with 64 lines each
+
+### Automated Pentest Reports
+
+One-click wireless security assessment that generates an HTML report:
+
+- **AP scanning** — discovers all networks in range with encryption details
+- **Vulnerability analysis** — flags open networks, WEP, WPA1, missing WPA3, hidden SSIDs
+- **Risk ratings** — CRITICAL/HIGH/MEDIUM/LOW with affected network details
+- **HTML report** — downloadable styled report with findings table and network inventory
 
 ### PSRAM-only extras
 
