@@ -38,7 +38,7 @@ static int subghz_record_len = 0;
 static bool subghz_recording_active = false;
 
 // Frequency scanner results
-static constexpr int SUBGHZ_SCAN_BINS = 64;
+static constexpr int SUBGHZ_SCAN_BINS = 32;
 static int16_t subghz_scan_rssi[SUBGHZ_SCAN_BINS];
 static float subghz_scan_start = 433.0f;
 static float subghz_scan_end = 434.0f;
