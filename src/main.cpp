@@ -1392,6 +1392,7 @@ void setup() {
 
 void loop() {
   server.handleClient();
+  cli_serial_poll();  // USB-serial CLI (also drives the browser Web Serial console)
   safety_tick();
 
   // Display & input

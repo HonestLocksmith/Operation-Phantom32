@@ -1437,6 +1437,58 @@ static String cli_dispatch_full(const String &raw) {
   return cli_dispatch(expanded);
 }
 
+// ── USB-serial CLI ────────────────────────────────────────────────────────────
+// Drives the full command set from a plain serial terminal — including the
+// browser Web Serial console on the project site — so a USB-tethered device is
+// controllable without joining its WiFi AP. Reuses cli_dispatch_full (the same
+// path the web dashboard uses) and prints the human-readable field of its JSON
+// reply.
+
+// Pull the "out" (success) or "err" (failure) string out of a CLI JSON reply
+// and reverse cli_esc()'s escaping so it reads cleanly on a terminal.
+static String cli_json_message(const String &json) {
+  int p = json.indexOf("\"out\":\"");
+  if (p < 0)
+    p = json.indexOf("\"err\":\"");
+  if (p < 0)
+    return json;  // unexpected shape — show it raw rather than hide it
+  p += 7;
+  String s;
+  for (int i = p; i < (int)json.length(); i++) {
+    char c = json[i];
+    if (c == '\\' && i + 1 < (int)json.length()) {
+      char n = json[++i];
+      s += (n == 'n') ? '\n' : (n == 't') ? '\t' : (n == 'r') ? '\r' : n;
+    } else if (c == '"') {
+      break;  // closing quote of the field
+    } else {
+      s += c;
+    }
+  }
+  return s;
+}
+
+// Call once per loop(); non-blocking. Reads one line at a time, dispatches it,
+// and echoes the reply. No local echo of typed characters: the web console
+// renders those itself, and a doubled echo would clutter it.
+inline void cli_serial_poll() {
+  static char buf[256];
+  static size_t len = 0;
+  while (Serial.available()) {
+    char c = (char)Serial.read();
+    if (c == '\n' || c == '\r') {
+      if (len == 0)
+        continue;
+      buf[len] = '\0';
+      Serial.println(cli_json_message(cli_dispatch_full(String(buf))));
+      Serial.print("phantom32> ");
+      len = 0;
+    } else if (len < sizeof(buf) - 1) {
+      buf[len++] = c;
+    }
+  }
+}
+
 // ── Override HTTP route to use full dispatcher ────────────────────────────────
 inline void cli_routes_extended() {
   extern WebServer server;
