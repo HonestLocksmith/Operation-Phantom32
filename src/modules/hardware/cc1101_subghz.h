@@ -39,7 +39,7 @@ static bool subghz_recording_active = false;
 
 // Frequency scanner results
 static constexpr int SUBGHZ_SCAN_BINS = 32;
-static int16_t subghz_scan_rssi[SUBGHZ_SCAN_BINS];
+static int16_t *subghz_scan_rssi = nullptr;
 static float subghz_scan_start = 433.0f;
 static float subghz_scan_end = 434.0f;
 
@@ -84,7 +84,7 @@ static constexpr uint8_t CC1101_SFRX = 0x3A;
 static constexpr uint8_t CC1101_SFTX = 0x3B;
 
 static SPIClass *subghz_spi = nullptr;
-static SPISettings subghz_spi_settings(4000000, MSBFIRST, SPI_MODE0);
+#define subghz_spi_settings SPISettings(4000000, MSBFIRST, SPI_MODE0)
 
 static void subghz_cc_select() {
   digitalWrite(subghz_cs, LOW);
@@ -276,6 +276,10 @@ static void subghz_replay() {
 
 // Frequency scanner
 static void subghz_freq_scan() {
+  if (!subghz_scan_rssi)
+    subghz_scan_rssi = (int16_t *)calloc(SUBGHZ_SCAN_BINS, sizeof(int16_t));
+  if (!subghz_scan_rssi)
+    return;
   float step = (subghz_scan_end - subghz_scan_start) / SUBGHZ_SCAN_BINS;
   for (int i = 0; i < SUBGHZ_SCAN_BINS; i++) {
     float f = subghz_scan_start + step * i;
@@ -443,7 +447,7 @@ static void subghz_routes() {
       subghz_scan_end = server.arg("end").toFloat();
     subghz_freq_scan();
     String j = "{\"bins\":[";
-    for (int i = 0; i < SUBGHZ_SCAN_BINS; i++) {
+    for (int i = 0; subghz_scan_rssi && i < SUBGHZ_SCAN_BINS; i++) {
       if (i)
         j += ",";
       j += String(subghz_scan_rssi[i]);

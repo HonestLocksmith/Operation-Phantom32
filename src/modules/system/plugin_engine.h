@@ -6,7 +6,7 @@
 // Scripts live on LittleFS (/plugins/*.txt) and are loaded into RAM only when
 // running, keeping static DRAM usage near zero.
 
-static constexpr int PLUGIN_MAX_SCRIPTS = 16;
+static constexpr int PLUGIN_MAX_SCRIPTS = 8;
 static constexpr int PLUGIN_RUN_MAX_LINES = 32;
 static constexpr int PLUGIN_RUN_MAX_LINE = 96;
 
@@ -16,19 +16,26 @@ struct PluginMeta {
   bool enabled;
 };
 
-static PluginMeta plugin_meta[PLUGIN_MAX_SCRIPTS];
+static PluginMeta *plugin_meta = nullptr;
 static int plugin_script_count = 0;
+
+static void plugin_meta_ensure() {
+  if (!plugin_meta)
+    plugin_meta = (PluginMeta *)calloc(PLUGIN_MAX_SCRIPTS, sizeof(PluginMeta));
+}
 static bool plugin_running = false;
 static int plugin_current = -1;
-static String plugin_log;
+static String *plugin_log = nullptr;
 static TaskHandle_t plugin_task = nullptr;
 static uint32_t plugin_exec_count = 0;
 static uint32_t plugin_errors = 0;
 
 static void plugin_log_msg(const char *msg) {
-  if (plugin_log.length() > 2048)
-    plugin_log = plugin_log.substring(plugin_log.length() - 1024);
-  plugin_log += "[" + String(millis() / 1000) + "] " + msg + "\n";
+  if (!plugin_log)
+    plugin_log = new String();
+  if (plugin_log->length() > 2048)
+    *plugin_log = plugin_log->substring(plugin_log->length() - 1024);
+  *plugin_log += "[" + String(millis() / 1000) + "] " + msg + "\n";
   Serial.printf("[plugin] %s\n", msg);
 }
 
@@ -219,6 +226,9 @@ static void plugin_stop_script() {
 }
 
 static bool plugin_save(const char *name, const String &code) {
+  plugin_meta_ensure();
+  if (!plugin_meta)
+    return false;
   int idx = -1;
   for (int i = 0; i < plugin_script_count; i++) {
     if (strcmp(plugin_meta[i].name, name) == 0) {
@@ -279,6 +289,9 @@ static bool plugin_delete(const char *name) {
 }
 
 static void plugin_load_all() {
+  plugin_meta_ensure();
+  if (!plugin_meta)
+    return;
   if (!LittleFS.exists("/plugins")) {
     LittleFS.mkdir("/plugins");
     return;
@@ -412,7 +425,7 @@ static void plugin_routes() {
       auth_reject();
       return;
     }
-    server.send(200, "text/plain", plugin_log);
+    server.send(200, "text/plain", plugin_log ? *plugin_log : String());
   });
 
   server.on("/api/plugins/upload", HTTP_POST, []() {

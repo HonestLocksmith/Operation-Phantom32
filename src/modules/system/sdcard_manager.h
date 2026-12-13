@@ -10,13 +10,10 @@ static bool sdm_running = false;
 static bool sdm_mounted = false;
 static uint32_t sdm_errors = 0;
 static int sdm_cs_pin = 5;
-static uint64_t sdm_total_bytes = 0;
-static uint64_t sdm_used_bytes = 0;
 
-// File handles for active logging
-static File sdm_pcap_file;
-static File sdm_scan_log;
-static File sdm_event_log;
+// File handles for active logging (heap-allocated to keep them out of DRAM .bss)
+static File *sdm_pcap_file = nullptr;
+static File *sdm_scan_log = nullptr;
 static bool sdm_pcap_active = false;
 static bool sdm_scan_active = false;
 static uint32_t sdm_pcap_packets = 0;
@@ -49,8 +46,6 @@ static bool sdm_mount() {
     return false;
   }
 
-  sdm_total_bytes = SD.totalBytes();
-  sdm_used_bytes = SD.usedBytes();
   sdm_mounted = true;
 
   // Create directory structure
@@ -67,18 +62,22 @@ static bool sdm_mount() {
   if (!SD.exists("/phantom32/subghz"))
     SD.mkdir("/phantom32/subghz");
 
-  Serial.printf("[sd] Mounted: %lluMB total, %lluMB used\n", sdm_total_bytes / 1048576,
-                sdm_used_bytes / 1048576);
+  Serial.printf("[sd] Mounted: %lluMB total, %lluMB used\n", SD.totalBytes() / 1048576,
+                SD.usedBytes() / 1048576);
   return true;
 }
 
 static void sdm_unmount() {
-  if (sdm_pcap_active) {
-    sdm_pcap_file.close();
+  if (sdm_pcap_file) {
+    sdm_pcap_file->close();
+    delete sdm_pcap_file;
+    sdm_pcap_file = nullptr;
     sdm_pcap_active = false;
   }
-  if (sdm_scan_active) {
-    sdm_scan_log.close();
+  if (sdm_scan_log) {
+    sdm_scan_log->close();
+    delete sdm_scan_log;
+    sdm_scan_log = nullptr;
     sdm_scan_active = false;
   }
   SD.end();
@@ -100,13 +99,15 @@ static bool sdm_start_pcap() {
     return false;
 
   String fname = sdm_generate_filename("pcap", "capture", "pcap");
-  sdm_pcap_file = SD.open(fname, FILE_WRITE);
-  if (!sdm_pcap_file) {
+  sdm_pcap_file = new File(SD.open(fname, FILE_WRITE));
+  if (!sdm_pcap_file || !*sdm_pcap_file) {
+    delete sdm_pcap_file;
+    sdm_pcap_file = nullptr;
     sdm_errors++;
     return false;
   }
 
-  sdm_pcap_file.write(PCAP_HEADER, sizeof(PCAP_HEADER));
+  sdm_pcap_file->write(PCAP_HEADER, sizeof(PCAP_HEADER));
   sdm_pcap_packets = 0;
   sdm_pcap_active = true;
   Serial.printf("[sd] PCAP capture started: %s\n", fname.c_str());
@@ -115,7 +116,7 @@ static bool sdm_start_pcap() {
 
 // Write a packet to PCAP
 static void sdm_write_pcap_packet(const uint8_t *data, int len) {
-  if (!sdm_pcap_active || !data || len <= 0)
+  if (!sdm_pcap_active || !sdm_pcap_file || !data || len <= 0)
     return;
 
   uint32_t ts_sec = millis() / 1000;
@@ -123,23 +124,25 @@ static void sdm_write_pcap_packet(const uint8_t *data, int len) {
   uint32_t caplen = len;
   uint32_t origlen = len;
 
-  sdm_pcap_file.write((uint8_t *)&ts_sec, 4);
-  sdm_pcap_file.write((uint8_t *)&ts_usec, 4);
-  sdm_pcap_file.write((uint8_t *)&caplen, 4);
-  sdm_pcap_file.write((uint8_t *)&origlen, 4);
-  sdm_pcap_file.write(data, len);
+  sdm_pcap_file->write((uint8_t *)&ts_sec, 4);
+  sdm_pcap_file->write((uint8_t *)&ts_usec, 4);
+  sdm_pcap_file->write((uint8_t *)&caplen, 4);
+  sdm_pcap_file->write((uint8_t *)&origlen, 4);
+  sdm_pcap_file->write(data, len);
   sdm_pcap_packets++;
 
   // Flush every 100 packets
   if (sdm_pcap_packets % 100 == 0)
-    sdm_pcap_file.flush();
+    sdm_pcap_file->flush();
 }
 
 static void sdm_stop_pcap() {
-  if (!sdm_pcap_active)
+  if (!sdm_pcap_active || !sdm_pcap_file)
     return;
-  sdm_pcap_file.flush();
-  sdm_pcap_file.close();
+  sdm_pcap_file->flush();
+  sdm_pcap_file->close();
+  delete sdm_pcap_file;
+  sdm_pcap_file = nullptr;
   sdm_pcap_active = false;
   Serial.printf("[sd] PCAP stopped: %u packets\n", sdm_pcap_packets);
 }
@@ -152,8 +155,10 @@ static bool sdm_start_scan_log() {
     return false;
 
   String fname = sdm_generate_filename("scans", "scan", "jsonl");
-  sdm_scan_log = SD.open(fname, FILE_WRITE);
-  if (!sdm_scan_log) {
+  sdm_scan_log = new File(SD.open(fname, FILE_WRITE));
+  if (!sdm_scan_log || !*sdm_scan_log) {
+    delete sdm_scan_log;
+    sdm_scan_log = nullptr;
     sdm_errors++;
     return false;
   }
@@ -169,17 +174,21 @@ static void sdm_log_scan_entry(const char *type, const char *data) {
   char buf[256];
   snprintf(buf, sizeof(buf), "{\"ts\":%lu,\"type\":\"%s\",\"data\":%s}\n",
            (unsigned long)(millis() / 1000), type, data);
-  sdm_scan_log.print(buf);
+  if (!sdm_scan_log)
+    return;
+  sdm_scan_log->print(buf);
   sdm_scan_entries++;
   if (sdm_scan_entries % 50 == 0)
-    sdm_scan_log.flush();
+    sdm_scan_log->flush();
 }
 
 static void sdm_stop_scan_log() {
-  if (!sdm_scan_active)
+  if (!sdm_scan_active || !sdm_scan_log)
     return;
-  sdm_scan_log.flush();
-  sdm_scan_log.close();
+  sdm_scan_log->flush();
+  sdm_scan_log->close();
+  delete sdm_scan_log;
+  sdm_scan_log = nullptr;
   sdm_scan_active = false;
 }
 
@@ -243,13 +252,11 @@ static void sdm_routes() {
       auth_reject();
       return;
     }
-    if (sdm_mounted) {
-      sdm_used_bytes = SD.usedBytes();
-      sdm_total_bytes = SD.totalBytes();
-    }
+    uint64_t total_bytes = sdm_mounted ? SD.totalBytes() : 0;
+    uint64_t used_bytes = sdm_mounted ? SD.usedBytes() : 0;
     String j = "{\"mounted\":" + String(sdm_mounted ? 1 : 0) +
-               ",\"total_mb\":" + String(sdm_total_bytes / 1048576) +
-               ",\"used_mb\":" + String(sdm_used_bytes / 1048576) +
+               ",\"total_mb\":" + String(total_bytes / 1048576) +
+               ",\"used_mb\":" + String(used_bytes / 1048576) +
                ",\"pcap_active\":" + String(sdm_pcap_active ? 1 : 0) +
                ",\"pcap_packets\":" + String(sdm_pcap_packets) +
                ",\"scan_active\":" + String(sdm_scan_active ? 1 : 0) +
