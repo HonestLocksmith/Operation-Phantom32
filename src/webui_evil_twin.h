@@ -164,14 +164,16 @@ async function addTrusted() {
   refresh();
 }
 
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
 function renderAlerts(rogues) {
   const critical = rogues.filter(r=>r.alert==='CRITICAL');
   const probable = rogues.filter(r=>r.alert==='PROBABLE');
   let html = '';
   if (critical.length)
-    html += `<div class="alert-box alert-critical">🚨 CRITICAL: ${critical.length} critical evil twin(s) detected! ${critical.map(r=>`"${r.ssid}"`).join(', ')}</div>`;
+    html += `<div class="alert-box alert-critical">🚨 CRITICAL: ${critical.length} critical evil twin(s) detected! ${critical.map(r=>`"${esc(r.ssid)}"`).join(', ')}</div>`;
   if (probable.length)
-    html += `<div class="alert-box alert-probable">⚠️ Probable evil twin(s): ${probable.map(r=>`"${r.ssid}"`).join(', ')}</div>`;
+    html += `<div class="alert-box alert-probable">⚠️ Probable evil twin(s): ${probable.map(r=>`"${esc(r.ssid)}"`).join(', ')}</div>`;
   document.getElementById('alert-container').innerHTML = html;
 }
 
@@ -189,18 +191,18 @@ async function refresh() {
       <div class="card">
         <div class="card-header">
           <span class="badge ${LEVEL_CLASS[rogue.alert]||''}">⚠ ${rogue.alert}</span>
-          <strong>${rogue.ssid}</strong>
-          <code style="font-size:10px;color:var(--muted)">${rogue.bssid}</code>
+          <strong>${esc(rogue.ssid)}</strong>
+          <code style="font-size:10px;color:var(--muted)">${esc(rogue.bssid)}</code>
         </div>
         <div class="card-body">
           <div>Rogue CH: ${rogue.ch}</div>
           <div>Rogue RSSI: ${rogue.rssi} dBm</div>
           <div>Security: ${SEC_NAMES[rogue.sec]||rogue.sec}</div>
           <div>PMF: ${rogue.pmf?'Yes':'No'}</div>
-          <div>Mimics: <code style="font-size:9px">${rogue.legit_bssid}</code></div>
+          <div>Mimics: <code style="font-size:9px">${esc(rogue.legit_bssid)}</code></div>
           <div>Detections: ${rogue.detections}</div>
         </div>
-        <div style="font-size:10px;color:var(--warn);margin-top:7px">${rogue.reason}</div>
+        <div style="font-size:10px;color:var(--warn);margin-top:7px">${esc(rogue.reason)}</div>
       </div>`).join('')
     : '<div style="color:var(--muted);text-align:center;padding:20px;">No rogues detected.</div>';
 
@@ -210,9 +212,9 @@ async function refresh() {
       <div class="ev-row">
         <span class="ev-ts">${new Date(e.ts*1000).toLocaleTimeString()}</span>
         <div>
-          <span class="badge ${LEVEL_CLASS[e.level]||''}">${e.level}</span>
-          <strong style="font-size:12px">"${e.ssid}"</strong>
-          <div style="font-size:10px;color:var(--muted);margin-top:3px">${e.reason}</div>
+          <span class="badge ${LEVEL_CLASS[e.level]||''}">${esc(e.level)}</span>
+          <strong style="font-size:12px">"${esc(e.ssid)}"</strong>
+          <div style="font-size:10px;color:var(--muted);margin-top:3px">${esc(e.reason)}</div>
           <div style="font-size:9px;color:var(--muted)">Rogue: ${e.rogue} vs Legit: ${e.legit}</div>
         </div>
       </div>`).join('')

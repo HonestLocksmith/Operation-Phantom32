@@ -12,11 +12,11 @@ struct Profile {
 void safety_set_from_kvs(const String &kvs) {
   int i;
   if ((i = kvs.indexOf("dps=")) >= 0)
-    g_safety.deauth_per_sec = kvs.substring(i + 4).toInt();
+    g_safety.deauth_per_sec = (uint16_t)constrain(kvs.substring(i + 4).toInt(), 0, 65535);
   if ((i = kvs.indexOf("bps=")) >= 0)
-    g_safety.beacon_per_sec = kvs.substring(i + 4).toInt();
+    g_safety.beacon_per_sec = (uint16_t)constrain(kvs.substring(i + 4).toInt(), 0, 65535);
   if ((i = kvs.indexOf("pps=")) >= 0)
-    g_safety.probe_per_sec = kvs.substring(i + 4).toInt();
+    g_safety.probe_per_sec = (uint16_t)constrain(kvs.substring(i + 4).toInt(), 0, 65535);
   if ((i = kvs.indexOf("ast=")) >= 0)
     g_safety.auto_stop_sec = kvs.substring(i + 4).toInt();
   safety_save();

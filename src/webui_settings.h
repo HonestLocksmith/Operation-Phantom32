@@ -146,10 +146,6 @@ input:focus, select:focus, textarea:focus { border-color:var(--accent); }
         <div class="field-input"><input type="text" id="ap_ssid" value="Phantom32"></div>
       </div>
       <div class="field-row">
-        <div class="field-label"><span>Password</span><small>Min 8 chars</small></div>
-        <div class="field-input"><input type="password" id="ap_pass" value="" placeholder="Current AP password"></div>
-      </div>
-      <div class="field-row">
         <div class="field-label"><span>Channel</span><small>1–13 (default 6)</small></div>
         <div class="field-input">
           <div class="range-row">
@@ -410,7 +406,6 @@ async function loadSettings() {
   const n = (k,def) => e[k] ? parseInt(e[k]) : def;
 
   document.getElementById('ap_ssid').value = s('ap_ssid') || 'Phantom32';
-  document.getElementById('ap_pass').value = s('ap_password') || 'phantom32';
   const ch = n('ap_channel', 6);
   document.getElementById('ap_channel').value = ch;
   document.getElementById('ap_ch_val').textContent = ch;
@@ -435,7 +430,6 @@ async function loadSettings() {
 
 async function saveNetwork() {
   await post('/api/cfg/set', {key:'ap_ssid',   value: document.getElementById('ap_ssid').value});
-  await post('/api/cfg/set', {key:'ap_password',value: document.getElementById('ap_pass').value});
   await post('/api/cfg/set', {key:'ap_channel', value: document.getElementById('ap_channel').value});
   await post('/api/cfg/set', {key:'ap_hidden',  value: document.getElementById('ap_hidden').checked});
   await post('/api/cfg/set', {key:'tx_power',   value: document.getElementById('tx_power').value});

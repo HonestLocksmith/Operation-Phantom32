@@ -308,7 +308,7 @@ static void handle_hop_control() {
   if (server.hasArg("enable"))
     g_hop_enabled = server.arg("enable") == "1";
   if (server.hasArg("dwell_ms"))
-    g_hop_dwell_ms = max(50, (int)server.arg("dwell_ms").toInt());
+    g_hop_dwell_ms = (uint16_t)constrain((int)server.arg("dwell_ms").toInt(), 50, 5000);
   if (server.hasArg("channel") && !g_hop_enabled) {
     int ch = server.arg("channel").toInt();
     if (ch >= 1 && ch <= 14) {
@@ -752,6 +752,10 @@ static void system_routes() {
   server.on("/api/fs/format", HTTP_POST, []() {
     if (!route_enforce())
       return;
+    if (g_pcap) {
+      server.send(409, "application/json", "{\"error\":\"capture in progress\"}");
+      return;
+    }
     bool ok = LittleFS.format();
     server.send(200, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
   });

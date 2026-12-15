@@ -129,6 +129,7 @@ jobs:
             echo "::error::FIRMWARE_SIGNING_KEY secret not set — cannot sign images"
             exit 1
           fi
+          trap 'rm -f /tmp/signing_key.pem' EXIT
           echo "$SIGNING_KEY_PEM" > /tmp/signing_key.pem
           tag="${{ github.ref_name }}"
           major="${tag%%.*}"

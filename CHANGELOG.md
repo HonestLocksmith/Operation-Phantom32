@@ -8,6 +8,23 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+- Require auth on previously unauthenticated data routes: `/api/cfg/all`,
+  `/api/eap/sessions`, `/api/eap/log`, `/api/etd/all`, `/api/et/status`,
+  `/api/et/creds` (was exposing captured portal credentials), `/api/pmk/status`.
+- CSRF-protect POST routes (`auth_check_post`) on the rate limiter and safety
+  (set/block/unblock) endpoints.
+- Escape SSIDs, BSSIDs and reasons in the evil-twin web UI (fixes stored XSS via
+  a crafted SSID) and JSON-escape the config export/get responses.
+- Clamp operator inputs: safety rates (0–65535), channel-hop dwell (50–5000 ms),
+  and evil-twin channel (1–14).
+- Lockout hardening: records with a failure inside the lockout window are never
+  evicted, so an attacker can't reset another client's fail count by cycling IPs.
+- Remove the AP-password settings field and the hardcoded `phantom32` default;
+  redact the device-generated password from committed docs.
+- Pass the `hil.yml` workflow input via an env var (fixes Actions script
+  injection) and wipe the temporary signing key on exit in `release.yml`.
+
 ## [3.7.0] - 2026-12-13
 
 ### Added
@@ -53,7 +70,7 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - **Hardware validation results** (`docs/hardware-validation.md`) — ESP32-WROOM-32D
   (rev3 @ 240 MHz, 4 MB flash) tested 2026-11-25:
   - Boot: chip detected, free heap 162,232 bytes, HTTP server started, Aegis active
-  - AP password `Ccd229bkMNFP` (12-char device-unique, not "phantom32") confirmed
+  - AP password `<device-generated-password>` (12-char device-unique, not "phantom32") confirmed
   - NVS persistence: identical credentials after RTS reboot, "[AUTH] Credentials loaded from NVS"
   - RAM: 35.3% used; Flash: 85.0% used; all within budget
 

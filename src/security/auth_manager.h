@@ -299,11 +299,17 @@ static AmIpRecord *am_ip_find_or_add(const char *ip) {
       return &g_am_ips[i];
     }
   }
-  // Reclaim oldest non-locked expired record.
+  // Reclaim the oldest record whose last failure is outside the lockout window.
+  // Records with recent failures are never evicted, so a client cannot clear
+  // another client's fail count by cycling through new source addresses.
   uint32_t oldest_ts = UINT32_MAX;
   int oldest_idx = -1;
   for (int i = 0; i < AM_MAX_IPS; i++) {
-    if (!g_am_ips[i].locked && g_am_ips[i].last_fail_s < oldest_ts) {
+    if (g_am_ips[i].locked)
+      continue;
+    if ((now - g_am_ips[i].last_fail_s) <= AM_LOCKOUT_S)
+      continue;
+    if (g_am_ips[i].last_fail_s < oldest_ts) {
       oldest_ts = g_am_ips[i].last_fail_s;
       oldest_idx = i;
     }

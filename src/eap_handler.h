@@ -438,11 +438,21 @@ static String eap_log_json() {
 static void eaph_routes() {
   extern WebServer server;
 
-  server.on("/api/eap/sessions", HTTP_GET,
-            []() { server.send(200, "application/json", eap_sessions_json()); });
+  server.on("/api/eap/sessions", HTTP_GET, []() {
+    if (!auth_check()) {
+      auth_reject();
+      return;
+    }
+    server.send(200, "application/json", eap_sessions_json());
+  });
 
-  server.on("/api/eap/log", HTTP_GET,
-            []() { server.send(200, "application/json", eap_log_json()); });
+  server.on("/api/eap/log", HTTP_GET, []() {
+    if (!auth_check()) {
+      auth_reject();
+      return;
+    }
+    server.send(200, "application/json", eap_log_json());
+  });
 
   server.on("/api/eap/clear", HTTP_POST, []() {
     if (!auth_check_post())

@@ -440,8 +440,13 @@ inline void pmk_set_target(const uint8_t *bssid) {
 
 // ─── Routes ──────────────────────────────────────────────────────────────────
 inline void pmk_routes() {
-  server.on("/api/pmk/status", HTTP_GET,
-            []() { server.send(200, "application/json", pmk_json_status()); });
+  server.on("/api/pmk/status", HTTP_GET, []() {
+    if (!auth_check()) {
+      auth_reject();
+      return;
+    }
+    server.send(200, "application/json", pmk_json_status());
+  });
 
   server.on("/api/pmk/start", HTTP_POST, []() {
     if (!auth_check_post())

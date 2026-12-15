@@ -308,8 +308,13 @@ static String etd_json_all() {
 }
 
 inline void etd_routes() {
-  server.on("/api/etd/all", HTTP_GET,
-            []() { server.send(200, "application/json", etd_json_all()); });
+  server.on("/api/etd/all", HTTP_GET, []() {
+    if (!auth_check()) {
+      auth_reject();
+      return;
+    }
+    server.send(200, "application/json", etd_json_all());
+  });
   server.on("/api/etd/add_trusted", HTTP_POST, []() {
     if (!auth_check_post())
       return;

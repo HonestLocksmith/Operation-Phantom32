@@ -451,8 +451,13 @@ static bool et_parse_bssid(const char *s, uint8_t *out) {
 
 // ── HTTP routes ───────────────────────────────────────────────────────────────
 static void et_routes() {
-  server.on("/api/et/status", HTTP_GET,
-            []() { server.send(200, "application/json", et_status_json()); });
+  server.on("/api/et/status", HTTP_GET, []() {
+    if (!auth_check()) {
+      auth_reject();
+      return;
+    }
+    server.send(200, "application/json", et_status_json());
+  });
 
   server.on("/api/et/start", HTTP_POST, []() {
     if (!auth_check_post())
@@ -464,7 +469,7 @@ static void et_routes() {
     EtConfig cfg;
     memset(&cfg, 0, sizeof(cfg));
     strncpy(cfg.ssid, server.arg("ssid").c_str(), ET_SSID_MAX);
-    cfg.channel = server.hasArg("ch") ? (uint8_t)server.arg("ch").toInt() : 6;
+    cfg.channel = server.hasArg("ch") ? (uint8_t)constrain(server.arg("ch").toInt(), 1, 14) : 6;
     cfg.portal_mode = (EtPortalMode)(server.hasArg("portal") ? server.arg("portal").toInt() : 1);
     cfg.run_deauth = server.hasArg("deauth") && server.arg("deauth") != "0";
     cfg.deauth_rate_pps = server.hasArg("pps") ? (uint8_t)server.arg("pps").toInt() : 10;
@@ -483,8 +488,13 @@ static void et_routes() {
     server.send(200, "application/json", "{\"ok\":1}");
   });
 
-  server.on("/api/et/creds", HTTP_GET,
-            []() { server.send(200, "application/json", et_creds_json()); });
+  server.on("/api/et/creds", HTTP_GET, []() {
+    if (!auth_check()) {
+      auth_reject();
+      return;
+    }
+    server.send(200, "application/json", et_creds_json());
+  });
 
   server.on("/api/et/creds/clear", HTTP_POST, []() {
     if (!auth_check_post())

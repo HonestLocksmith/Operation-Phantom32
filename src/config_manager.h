@@ -242,8 +242,6 @@ bool cfg_load() {
 void cfg_init_defaults() {
   if (!cfg_exists("ap_ssid"))
     cfg_set("ap_ssid", "Phantom32");
-  if (!cfg_exists("ap_password"))
-    cfg_set("ap_password", "phantom32");  // ap-default
   if (!cfg_exists("ap_channel"))
     cfg_set_int("ap_channel", 6);
   if (!cfg_exists("ap_hidden"))
@@ -288,6 +286,31 @@ void cfg_tick() {
 }
 
 // ─── JSON export ─────────────────────────────────────────────────────────────
+// Escape a string for safe inclusion inside a JSON string literal.
+static String cfg_json_escape(const char *in) {
+  String out;
+  for (const char *p = in; p && *p; p++) {
+    unsigned char c = (unsigned char)*p;
+    if (c == '"' || c == '\\') {
+      out += '\\';
+      out += (char)c;
+    } else if (c == '\n') {
+      out += "\\n";
+    } else if (c == '\r') {
+      out += "\\r";
+    } else if (c == '\t') {
+      out += "\\t";
+    } else if (c < 0x20) {
+      char b[8];
+      snprintf(b, sizeof(b), "\\u%04x", c);
+      out += b;
+    } else {
+      out += (char)c;
+    }
+  }
+  return out;
+}
+
 static String cfg_json_all() {
   String s = "{\"count\":" + String(g_cfg.count);
   s += ",\"loaded\":" + String(g_cfg.loaded ? "true" : "false");
@@ -301,7 +324,7 @@ static String cfg_json_all() {
     if (!first)
       s += ",";
     first = false;
-    s += "\"" + String(e.key) + "\":\"" + String(e.val) + "\"";
+    s += "\"" + cfg_json_escape(e.key) + "\":\"" + cfg_json_escape(e.val) + "\"";
   }
   s += "}}";
   return s;
@@ -309,8 +332,13 @@ static String cfg_json_all() {
 
 // ─── Routes ──────────────────────────────────────────────────────────────────
 inline void cfg_routes() {
-  server.on("/api/cfg/all", HTTP_GET,
-            []() { server.send(200, "application/json", cfg_json_all()); });
+  server.on("/api/cfg/all", HTTP_GET, []() {
+    if (!auth_check()) {
+      auth_reject();
+      return;
+    }
+    server.send(200, "application/json", cfg_json_all());
+  });
 
   server.on("/api/cfg/get", HTTP_GET, []() {
     if (!auth_check()) {
@@ -327,7 +355,8 @@ inline void cfg_routes() {
       return;
     }
     server.send(200, "application/json",
-                "{\"key\":\"" + String(key) + "\",\"value\":\"" + String(cfg_get(key)) + "\"}");
+                "{\"key\":\"" + cfg_json_escape(key) + "\",\"value\":\"" +
+                    cfg_json_escape(cfg_get(key)) + "\"}");
   });
 
   server.on("/api/cfg/set", HTTP_POST, []() {

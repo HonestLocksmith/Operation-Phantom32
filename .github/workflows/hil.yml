@@ -47,7 +47,9 @@ jobs:
 
       - name: Set board env
         id: set-env
-        run: echo "env=${{ github.event.inputs.board_env || 'doom' }}" >> "$GITHUB_OUTPUT"
+        env:
+          BOARD_ENV: ${{ github.event.inputs.board_env }}
+        run: echo "env=${BOARD_ENV:-doom}" >> "$GITHUB_OUTPUT"
 
       - name: Build firmware
         run: pio run -e ${{ steps.set-env.outputs.env }}

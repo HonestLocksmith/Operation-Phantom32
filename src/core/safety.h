@@ -117,36 +117,30 @@ inline void safety_routes() {
     server.send(200, "application/json", j);
   });
   server.on("/api/safety/set", HTTP_POST, []() {
-    if (!auth_check()) {
-      auth_reject();
+    if (!auth_check_post())
       return;
-    }
     if (server.hasArg("dps"))
-      g_safety.deauth_per_sec = server.arg("dps").toInt();
+      g_safety.deauth_per_sec = (uint16_t)constrain(server.arg("dps").toInt(), 0, 65535);
     if (server.hasArg("bps"))
-      g_safety.beacon_per_sec = server.arg("bps").toInt();
+      g_safety.beacon_per_sec = (uint16_t)constrain(server.arg("bps").toInt(), 0, 65535);
     if (server.hasArg("pps"))
-      g_safety.probe_per_sec = server.arg("pps").toInt();
+      g_safety.probe_per_sec = (uint16_t)constrain(server.arg("pps").toInt(), 0, 65535);
     if (server.hasArg("ast"))
       g_safety.auto_stop_sec = server.arg("ast").toInt();
     safety_save();
     server.send(200, "application/json", "{\"ok\":1}");
   });
   server.on("/api/safety/block", HTTP_POST, []() {
-    if (!auth_check()) {
-      auth_reject();
+    if (!auth_check_post())
       return;
-    }
     if (!server.hasArg("mac"))
       return server.send(400, "application/json", "{\"ok\":0}");
     safety_blocklist_add(server.arg("mac"));
     server.send(200, "application/json", "{\"ok\":1}");
   });
   server.on("/api/safety/unblock", HTTP_POST, []() {
-    if (!auth_check()) {
-      auth_reject();
+    if (!auth_check_post())
       return;
-    }
     safety_blocklist_clear();
     server.send(200, "application/json", "{\"ok\":1}");
   });
