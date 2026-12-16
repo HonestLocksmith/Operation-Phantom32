@@ -705,18 +705,54 @@ static void am_rotate_session_csrf(AmSession *s) {
     am_gen_csrf_token(s->csrf_token);
 }
 
+// Verify the request's Origin (or Referer) host matches the host it targets.
+// Browsers attach Origin to every state-changing fetch/XHR, same-origin
+// requests included, and a cross-site attacker cannot forge Origin to the
+// device's own host. An Origin that matches the Host header therefore proves
+// the request came from a page this device served. OWASP-recommended
+// Origin/Referer CSRF defense, used alongside the per-session token below.
+static bool am_same_origin_request() {
+  String host = server.hostHeader();  // e.g. "192.168.4.1"
+  int hp = host.indexOf(':');
+  if (hp >= 0)
+    host = host.substring(0, hp);  // strip port
+  if (host.length() == 0)
+    return false;
+  String src = server.header("Origin");
+  if (src.length() == 0)
+    src = server.header("Referer");
+  if (src.length() == 0)
+    return false;  // no proof available
+  int sep = src.indexOf("//");
+  if (sep < 0)
+    return false;
+  String shost = src.substring(sep + 2);  // strip scheme
+  int slash = shost.indexOf('/');
+  if (slash >= 0)
+    shost = shost.substring(0, slash);  // strip path (Referer)
+  int sp = shost.indexOf(':');
+  if (sp >= 0)
+    shost = shost.substring(0, sp);  // strip port
+  return shost.length() > 0 && shost == host;
+}
+
 static bool am_check_csrf() {
+  AmSession *s = am_current_session();
+  if (!s || !s->csrf_token[0])
+    return false;
+  // 1) Explicit per-session CSRF token (X-CSRF-Token header, or csrf_token in
+  //    the JSON body) — used by API clients and scripted callers.
   String hdr = server.header("X-CSRF-Token");
   if (hdr.length() == 0) {
     String body = server.arg("plain");
     hdr = am_json_extract_string(body, "csrf_token");
   }
-  if (hdr.length() == 0)
-    return false;
-  AmSession *s = am_current_session();
-  if (!s || !s->csrf_token[0])
-    return false;
-  return am_ct_strcmp(hdr.c_str(), s->csrf_token);
+  if (hdr.length() > 0 && am_ct_strcmp(hdr.c_str(), s->csrf_token))
+    return true;
+  // 2) Same-origin proof for the device's own browser dashboard, which posts
+  //    via fetch() without a custom header. Cross-site forgery stays blocked
+  //    because the attacker's Origin cannot match the device host.
+  return am_same_origin_request();
 }
 
 // ============================================================

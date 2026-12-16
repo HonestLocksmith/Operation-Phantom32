@@ -66,7 +66,79 @@ static bool check_csrf_body(const char *body) {
   return ct_strcmp(extracted, g_csrf_token);
 }
 
+// Mirror of am_same_origin_request(): the request's Origin/Referer host must
+// match the Host it targets (ports and Referer paths stripped on both sides).
+static void strip_after(char *s, char c) {
+  char *p = strchr(s, c);
+  if (p)
+    *p = '\0';
+}
+
+static bool same_origin(const char *host_in, const char *origin, const char *referer) {
+  if (!host_in)
+    return false;
+  char host[128];
+  snprintf(host, sizeof(host), "%s", host_in);
+  strip_after(host, ':');  // strip port
+  if (host[0] == '\0')
+    return false;
+  const char *src = (origin && origin[0]) ? origin : referer;
+  if (!src || src[0] == '\0')
+    return false;
+  const char *sep = strstr(src, "//");
+  if (!sep)
+    return false;
+  char shost[128];
+  snprintf(shost, sizeof(shost), "%s", sep + 2);  // strip scheme
+  strip_after(shost, '/');                        // strip path (Referer)
+  strip_after(shost, ':');                        // strip port
+  return shost[0] != '\0' && strcmp(shost, host) == 0;
+}
+
 // --- Tests ---
+
+void test_same_origin_matching_origin_accepted() {
+  TEST_ASSERT_TRUE(same_origin("192.168.4.1", "http://192.168.4.1", NULL));
+}
+
+void test_same_origin_cross_origin_rejected() {
+  TEST_ASSERT_FALSE(same_origin("192.168.4.1", "http://evil.com", NULL));
+}
+
+void test_same_origin_port_stripped_both_sides() {
+  TEST_ASSERT_TRUE(same_origin("192.168.4.1", "http://192.168.4.1:80", NULL));
+  TEST_ASSERT_TRUE(same_origin("192.168.4.1:8080", "http://192.168.4.1:8080", NULL));
+}
+
+void test_same_origin_referer_with_path_accepted() {
+  TEST_ASSERT_TRUE(same_origin("192.168.4.1", NULL, "http://192.168.4.1/dashboard"));
+}
+
+void test_same_origin_cross_referer_rejected() {
+  TEST_ASSERT_FALSE(same_origin("192.168.4.1", NULL, "http://evil.com/x"));
+}
+
+void test_same_origin_suffix_spoof_rejected() {
+  // Attacker host that merely contains the device host must not match.
+  TEST_ASSERT_FALSE(same_origin("192.168.4.1", "http://192.168.4.1.evil.com", NULL));
+}
+
+void test_same_origin_no_headers_rejected() {
+  TEST_ASSERT_FALSE(same_origin("192.168.4.1", NULL, NULL));
+}
+
+void test_same_origin_empty_host_rejected() {
+  TEST_ASSERT_FALSE(same_origin("", "http://192.168.4.1", NULL));
+}
+
+void test_same_origin_malformed_origin_rejected() {
+  TEST_ASSERT_FALSE(same_origin("192.168.4.1", "http:192.168.4.1", NULL));
+}
+
+void test_same_origin_prefers_origin_over_referer() {
+  // Origin present and cross-site must be rejected even if Referer is same-site.
+  TEST_ASSERT_FALSE(same_origin("192.168.4.1", "http://evil.com", "http://192.168.4.1/x"));
+}
 
 void test_csrf_token_generated() {
   rotate_csrf();
@@ -175,6 +247,16 @@ void test_csrf_token_uniqueness_across_many_rotations() {
 
 int main() {
   UNITY_BEGIN();
+  RUN_TEST(test_same_origin_matching_origin_accepted);
+  RUN_TEST(test_same_origin_cross_origin_rejected);
+  RUN_TEST(test_same_origin_port_stripped_both_sides);
+  RUN_TEST(test_same_origin_referer_with_path_accepted);
+  RUN_TEST(test_same_origin_cross_referer_rejected);
+  RUN_TEST(test_same_origin_suffix_spoof_rejected);
+  RUN_TEST(test_same_origin_no_headers_rejected);
+  RUN_TEST(test_same_origin_empty_host_rejected);
+  RUN_TEST(test_same_origin_malformed_origin_rejected);
+  RUN_TEST(test_same_origin_prefers_origin_over_referer);
   RUN_TEST(test_csrf_token_generated);
   RUN_TEST(test_csrf_token_is_hex);
   RUN_TEST(test_csrf_rotation_changes_token);

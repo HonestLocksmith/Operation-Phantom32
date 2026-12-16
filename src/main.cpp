@@ -1136,8 +1136,9 @@ void setup() {
 
   // ---- RouteRegistry enforcement middleware ----
   server.enableCORS(false);
-  const char *hdrs[] = {"X-CSRF-Token", "X-Phantom32-Key", "Cookie", "Authorization"};
-  server.collectHeaders(hdrs, 4);
+  const char *hdrs[] = {"X-CSRF-Token",  "X-Phantom32-Key", "Cookie",
+                        "Authorization", "Origin",          "Referer"};
+  server.collectHeaders(hdrs, 6);
 
   // Wire enforcement callbacks so RouteRegistry can check auth, CSRF, and
   // rate limiting centrally without depending on auth_manager types.

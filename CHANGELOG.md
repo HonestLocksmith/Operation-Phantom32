@@ -8,6 +8,14 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Dashboard tool actions no longer return HTTP 403: `am_check_csrf()` now also
+  accepts a verified same-origin request (Origin/Referer host matches the Host
+  header) as CSRF proof, so the device's own pages — which POST via `fetch()`
+  without a custom header — work while cross-site forgery stays blocked. The
+  explicit `X-CSRF-Token` header/body path is unchanged for API clients.
+  (Collects the `Origin`/`Referer` request headers to enable the check.)
+
 ### Security
 - Require auth on previously unauthenticated data routes: `/api/cfg/all`,
   `/api/eap/sessions`, `/api/eap/log`, `/api/etd/all`, `/api/et/status`,
