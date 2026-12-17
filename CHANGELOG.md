@@ -6,7 +6,7 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [Unreleased]
+## [3.8.0] - 2026-12-17
 
 ### Added
 - Integrated the extended tool suite (47 modules) that previously shipped as
