@@ -17,8 +17,14 @@ and this project uses [Semantic Versioning](https://semver.org/).
   detector, cert scanner, QoS/airtime/TXOP/LLC/CSI profilers, AP cloner, VLAN
   tracker, automation engine, scan scheduler, watchdog). Compiled into PSRAM
   (WROVER/S3-class) builds only; LITE boards keep the ~36-tool core set.
-  14 of the suite tools expose start/stop and are registered for CLI + on-device
-  menu control; the rest are reachable over HTTP and the web UI.
+- Wired the suite into `g_tools[]` so it is reachable from the serial CLI and
+  the on-device menu, not just HTTP: 44 of the 47 modules now register with
+  start/stop (parameterised ones use the same defaults as their web routes).
+  The three that remain web-UI-only are ap_cloner and data_exporter (they need
+  arguments a bare `start <slug>` can't supply) and webui_capture (a page, not a
+  tool). Also revived three previously-orphaned modules — skimmer_detector,
+  tracker_scanner, rickroll — which were never compiled; they now build and are
+  CLI/menu/HTTP-reachable on PSRAM boards.
 
 ### Fixed
 - Dashboard tool actions no longer return HTTP 403: `am_check_csrf()` now also
