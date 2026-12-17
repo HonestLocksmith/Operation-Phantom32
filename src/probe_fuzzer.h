@@ -336,7 +336,7 @@ static void pfz_task(void *arg) {
         ssid_len = 0;
         break;
       case PFZ_MODE_SEQUENTIAL: {
-        char seq_str[12];
+        char seq_str[64];
         snprintf(seq_str, sizeof(seq_str), "%s%lu", g_pfz.base_ssid, (unsigned long)g_pfz.seq_idx);
         ssid_len = strlen(seq_str);
         if (ssid_len > 32)
@@ -474,7 +474,7 @@ inline void pfz_routes() {
   server.on("/api/pfz/start", HTTP_POST, []() {
     if (!auth_check_post())
       return;
-    int mode = server.hasArg("mode") ? server.arg("mode").toInt() : PFZ_MODE_SSID_MUTATION;
+    int mode = server.hasArg("mode") ? server.arg("mode").toInt() : (int)PFZ_MODE_SSID_MUTATION;
     int interval = server.hasArg("interval") ? server.arg("interval").toInt() : 100;
     if (server.hasArg("ssid")) {
       strncpy(g_pfz.base_ssid, server.arg("ssid").c_str(), PFZ_MAX_SSID - 1);

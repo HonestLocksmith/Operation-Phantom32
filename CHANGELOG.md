@@ -8,6 +8,18 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Integrated the extended tool suite (47 modules) that previously shipped as
+  uncompiled source: advanced 802.11ax/6E/7 and WPA3/OWE/DPP tooling (TWT,
+  MU-BAR/MU-EDCA, spatial reuse, BSS color, MLO/FILS/FTM probes, SAE/OWE floods,
+  ANQP/NAI/HS20, ADDBA, CF-End, PS-Poll, NDP spoof, SA Query, roam trigger,
+  token exhaust) plus recon/profilers (RF monitor, freq scanner, jamming
+  detector, cert scanner, QoS/airtime/TXOP/LLC/CSI profilers, AP cloner, VLAN
+  tracker, automation engine, scan scheduler, watchdog). Compiled into PSRAM
+  (WROVER/S3-class) builds only; LITE boards keep the ~36-tool core set.
+  14 of the suite tools expose start/stop and are registered for CLI + on-device
+  menu control; the rest are reachable over HTTP and the web UI.
+
 ### Fixed
 - Dashboard tool actions no longer return HTTP 403: `am_check_csrf()` now also
   accepts a verified same-origin request (Origin/Referer host matches the Host

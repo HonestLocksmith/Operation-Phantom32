@@ -13,8 +13,8 @@
 
 extern WebServer server;
 
-#define KA_MAX_SSID_POOL 64
-#define KA_MAX_LOG 128
+#define KA_MAX_SSID_POOL 32
+#define KA_MAX_LOG 32
 #define KA_MAX_CLIENTS 32
 #define KA_SSID_MAX_LEN 32
 

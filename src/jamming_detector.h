@@ -30,11 +30,11 @@ enum JdJamType {
 enum JdSeverity { JD_SEV_INFO, JD_SEV_LOW, JD_SEV_MEDIUM, JD_SEV_HIGH, JD_SEV_CRITICAL };
 
 // ─── Structs ──────────────────────────────────────────────────────────────────
-#define JD_ALERT_MAX 32
+#define JD_ALERT_MAX 16
 #define JD_BSSID_WINDOW 64
 #define JD_SSID_WINDOW 64
-#define JD_HISTORY_SIZE 120  // 2 minutes at 1s intervals
-#define JD_FRAME_WINDOW 5    // seconds for rate calc
+#define JD_HISTORY_SIZE 40  // 2 minutes at 1s intervals
+#define JD_FRAME_WINDOW 5   // seconds for rate calc
 
 struct JdAlert {
   bool active;

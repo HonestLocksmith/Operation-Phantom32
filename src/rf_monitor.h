@@ -16,7 +16,7 @@
 #define RFM_DWELL_MS_MAX 1000
 #define RFM_SCAN_CHANNELS_24 13  // 2.4 GHz channels to scan
 #define RFM_SCAN_CHANNELS_5 20   // 5 GHz channels to scan
-#define RFM_MAX_SCANS 16         // rolling scan history
+#define RFM_MAX_SCANS 4          // rolling scan history
 #define RFM_MAX_EVENTS 64        // event ring buffer
 #define RFM_WINDOW_MS 5000       // anomaly detection window
 

@@ -157,6 +157,7 @@ static BrowserFlasher *g_browser_flasher;
 #include "core/ResourceBudget.h"
 #include "core/EventIntegration.h"
 #include "core/SessionManager.h"
+#include "extended_suite.h"
 
 // ============================================================
 // SYSTEM CONSTANTS
@@ -894,6 +895,11 @@ static void register_tools() {
   tool_register({"plugins", "Plugin Engine",
                  "User-defined automation scripts — chain tools, loops, conditionals.", 0, false,
                  nullptr, nullptr, plugin_routes, nullptr, nullptr});
+#ifndef PHANTOM32_NATIVE_TEST
+  // Extended 802.11ax/6E/7 + WPA3/OWE/DPP suite (PSRAM boards only). Registered
+  // tools get CLI + on-device menu; their routes() are invoked by the loop below.
+  ext_suite_register_tools();
+#endif
 #endif
 }
 
@@ -1103,6 +1109,11 @@ void setup() {
 
   // ---- Extended analytical module routes ----
   ext_register_routes();
+
+  // ---- Extended tool suite: route-only modules (HTTP + web-UI reachable) ----
+#if !defined(PHANTOM32_LITE) && !defined(PHANTOM32_NATIVE_TEST)
+  ext_suite_register_routes();
+#endif
 
   // ---- Phase 18-20 API routes ----
   server.on("/api/phantom-doctor", HTTP_GET, []() {

@@ -6,7 +6,7 @@
 
 #include <Arduino.h>
 
-#define AP_MAX_CLIENTS 32
+#define APT_MAX_CLIENTS 32
 
 struct AptClient {
   bool active;
@@ -25,7 +25,7 @@ struct AptClient {
 };
 
 static struct {
-  AptClient clients[AP_MAX_CLIENTS];
+  AptClient clients[APT_MAX_CLIENTS];
   uint8_t count;
   uint32_t total_frames;
   uint64_t total_airtime_us;
@@ -37,14 +37,14 @@ static bool apt_mac_eq(const uint8_t *a, const uint8_t *b) {
 }
 
 static AptClient *apt_find(const uint8_t *mac) {
-  for (int i = 0; i < AP_MAX_CLIENTS; i++)
+  for (int i = 0; i < APT_MAX_CLIENTS; i++)
     if (g_apt.clients[i].active && apt_mac_eq(g_apt.clients[i].mac, mac))
       return &g_apt.clients[i];
   return nullptr;
 }
 
 static AptClient *apt_alloc(const uint8_t *mac) {
-  for (int i = 0; i < AP_MAX_CLIENTS; i++) {
+  for (int i = 0; i < APT_MAX_CLIENTS; i++) {
     if (!g_apt.clients[i].active) {
       memset(&g_apt.clients[i], 0, sizeof(g_apt.clients[i]));
       g_apt.clients[i].active = true;
@@ -56,7 +56,7 @@ static AptClient *apt_alloc(const uint8_t *mac) {
   // Evict client with least recent activity
   uint32_t oldest = UINT32_MAX;
   int idx = 0;
-  for (int i = 0; i < AP_MAX_CLIENTS; i++)
+  for (int i = 0; i < APT_MAX_CLIENTS; i++)
     if (g_apt.clients[i].last_seen < oldest) {
       oldest = g_apt.clients[i].last_seen;
       idx = i;
@@ -124,7 +124,7 @@ void apt_ingest(const uint8_t *src_mac, const uint8_t *dst_mac, uint32_t frame_l
 static AptClient *apt_top_consumer() {
   AptClient *top = nullptr;
   uint64_t max_at = 0;
-  for (int i = 0; i < AP_MAX_CLIENTS; i++) {
+  for (int i = 0; i < APT_MAX_CLIENTS; i++) {
     if (!g_apt.clients[i].active)
       continue;
     uint64_t at = g_apt.clients[i].airtime_rx_us + g_apt.clients[i].airtime_tx_us;
@@ -166,7 +166,7 @@ static void apt_routes() {
     s += ",\"total_airtime_us\":" + String((uint32_t)g_apt.total_airtime_us);
     s += ",\"records\":[";
     bool first = true;
-    for (int i = 0; i < AP_MAX_CLIENTS; i++) {
+    for (int i = 0; i < APT_MAX_CLIENTS; i++) {
       AptClient &c = g_apt.clients[i];
       if (!c.active)
         continue;

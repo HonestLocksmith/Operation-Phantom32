@@ -61,7 +61,7 @@ enum AutoCondType {
 // ─── Structs ──────────────────────────────────────────────────────────────────
 #define AUTO_MAX_RULES 16
 #define AUTO_STR_LEN 48
-#define AUTO_MAX_EVENTS 64
+#define AUTO_MAX_EVENTS 24
 #define AUTO_CHAIN_MAX 4
 
 struct AutoTrigger {
@@ -217,7 +217,7 @@ static void auto_exec_action(AutoRule &rule, int32_t ctx_int, const char *ctx_st
     }
     case AUTO_ACT_SET_VAR: {
       auto_var_set(a.str_param, a.str_param2);
-      char detail[80];
+      char detail[128];
       snprintf(detail, sizeof(detail), "Set var %s = %s", a.str_param, a.str_param2);
       auto_log_event(rule.name, detail, rule.trigger.type, a.type);
       break;

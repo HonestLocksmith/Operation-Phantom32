@@ -266,7 +266,7 @@ static void bfl_task(void *arg) {
         }
         break;
       case BFL_MODE_SEQUENTIAL: {
-        char seq[12];
+        char seq[64];
         snprintf(seq, sizeof(seq), "%s%lu", g_bfl.ssids[0], (unsigned long)g_bfl.sent);
         int sl = strlen(seq);
         if (sl > 32)
@@ -355,7 +355,7 @@ inline void bfl_routes() {
   server.on("/api/bfl/start", HTTP_POST, []() {
     if (!auth_check_post())
       return;
-    int mode = server.hasArg("mode") ? server.arg("mode").toInt() : BFL_MODE_LIST;
+    int mode = server.hasArg("mode") ? server.arg("mode").toInt() : (int)BFL_MODE_LIST;
     int interval = server.hasArg("interval") ? server.arg("interval").toInt() : 50;
     if (server.hasArg("channel"))
       g_bfl.target_channel = server.arg("channel").toInt();

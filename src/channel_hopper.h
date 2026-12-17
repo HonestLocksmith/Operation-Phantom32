@@ -280,7 +280,7 @@ inline void chop_routes() {
   server.on("/api/chop/start", HTTP_POST, []() {
     if (!auth_check_post())
       return;
-    int strat = server.hasArg("strategy") ? server.arg("strategy").toInt() : CHOP_SEQ;
+    int strat = server.hasArg("strategy") ? server.arg("strategy").toInt() : (int)CHOP_SEQ;
     int dwell = server.hasArg("dwell") ? server.arg("dwell").toInt() : 200;
     if (server.hasArg("target"))
       g_chop.target_channel = server.arg("target").toInt();

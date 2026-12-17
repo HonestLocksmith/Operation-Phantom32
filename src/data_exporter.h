@@ -167,16 +167,19 @@ bool dexp_start(DexpSource source, DexpFormat format) {
 // ─── List files ───────────────────────────────────────────────────────────────
 static String dexp_list_files() {
   String s = "[";
-  Dir dir = LittleFS.openDir("/");
+  File dir = LittleFS.open("/");
+  File f = dir ? dir.openNextFile() : File();
   bool first = true;
-  while (dir.next()) {
-    if (!dir.fileName().startsWith("/export_") && !dir.fileName().startsWith("export_"))
-      continue;
-    if (!first)
-      s += ",";
-    first = false;
-    s += "{\"name\":\"" + dir.fileName() + "\"";
-    s += ",\"size\":" + String(dir.fileSize()) + "}";
+  while (f) {
+    String fn = String(f.name());
+    if (fn.startsWith("/export_") || fn.startsWith("export_")) {
+      if (!first)
+        s += ",";
+      first = false;
+      s += "{\"name\":\"" + fn + "\"";
+      s += ",\"size\":" + String(f.size()) + "}";
+    }
+    f = dir.openNextFile();
   }
   s += "]";
   return s;

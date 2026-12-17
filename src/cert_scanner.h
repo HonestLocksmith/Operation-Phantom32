@@ -10,8 +10,8 @@
 
 extern WebServer server;
 
-#define CS_MAX_TARGETS 16
-#define CS_MAX_CERTS 32
+#define CS_MAX_TARGETS 8
+#define CS_MAX_CERTS 12
 #define CS_CN_LEN 64
 #define CS_SAN_LEN 128
 #define CS_ISSUER_LEN 64

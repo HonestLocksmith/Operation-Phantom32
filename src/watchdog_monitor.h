@@ -72,10 +72,16 @@ static struct {
 
   TaskHandle_t monitor_task;
   bool running;
-} g_wdg = {.heap_min_ever = UINT32_MAX,
-           .heap_warn_bytes = 20000,
-           .heap_crit_bytes = 8000,
-           .stack_warn_bytes = 256};
+} g_wdg = {};
+// Non-zero defaults set at static-init time (zero-init above keeps every other
+// field defined, avoiding a partial designated-initializer under -Werror).
+static const bool wdg_defaults_init __attribute__((unused)) = []() {
+  g_wdg.heap_min_ever = UINT32_MAX;
+  g_wdg.heap_warn_bytes = 20000;
+  g_wdg.heap_crit_bytes = 8000;
+  g_wdg.stack_warn_bytes = 256;
+  return true;
+}();
 
 // ─── Log alert ────────────────────────────────────────────────────────────────
 static void wdg_alert(WdgLevel level, const char *fmt, ...) {
@@ -109,6 +115,7 @@ static void wdg_sample_heap() {
 
 // ─── Sample tasks ─────────────────────────────────────────────────────────────
 static void wdg_sample_tasks() {
+#if (configUSE_TRACE_FACILITY == 1)
   TaskStatus_t status_arr[WDG_TASK_MAX];
   uint32_t total_run;
   int n = uxTaskGetSystemState(status_arr, WDG_TASK_MAX, &total_run);
@@ -127,6 +134,11 @@ static void wdg_sample_tasks() {
       wdg_alert(WDG_WARN, "Task %s stack low: %u bytes", t.name, t.stack_hwm);
     }
   }
+#else
+  // FreeRTOS trace facility (configUSE_TRACE_FACILITY) disabled in this SDK
+  // build, so uxTaskGetSystemState() is unavailable; per-task stats are skipped.
+  g_wdg.task_count = 0;
+#endif
 }
 
 // ─── Sample filesystem ────────────────────────────────────────────────────────

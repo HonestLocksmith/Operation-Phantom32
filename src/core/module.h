@@ -20,7 +20,13 @@ struct ToolModule {
   void (*stop)();
 };
 
+// Suite boards (PSRAM, non-LITE) register ~50 tools (base + extended suite);
+// LITE/native register fewer, so keep the smaller array there to save DRAM.
+#if !defined(PHANTOM32_LITE) && !defined(PHANTOM32_NATIVE_TEST)
+#define MAX_TOOLS 64
+#else
 #define MAX_TOOLS 48
+#endif
 static ToolModule g_tools[MAX_TOOLS];
 static int g_tool_count = 0;
 static const char *g_active = nullptr;

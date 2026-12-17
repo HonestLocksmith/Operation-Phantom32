@@ -10,8 +10,8 @@
 extern WebServer server;
 
 #define FSC_MAX_APS_PER_CH 24
-#define FSC_MAX_TOTAL_APS 256
-#define FSC_HISTORY_SLOTS 60  // 60 seconds of history
+#define FSC_MAX_TOTAL_APS 96
+#define FSC_HISTORY_SLOTS 20  // 60 seconds of history
 #define FSC_SSID_LEN 33
 
 // 5GHz channel list (non-DFS + DFS)

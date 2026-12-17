@@ -2,7 +2,7 @@
 // hs20_scan.h — Hotspot 2.0 / Passpoint network scanner.
 // Detects and classifies Passpoint-capable APs by parsing Interworking,
 // HS2.0 Indication, Roaming Consortium, and Extended Capabilities elements.
-// Prefix: hs_
+// Prefix: hs20_
 
 #include <Arduino.h>
 #include <WiFi.h>
@@ -55,18 +55,18 @@ static struct {
   bool running;
 } g_hs = {};
 
-static bool hs_mac_eq(const uint8_t *a, const uint8_t *b) {
+static bool hs20_mac_eq(const uint8_t *a, const uint8_t *b) {
   return memcmp(a, b, 6) == 0;
 }
 
-static HsRecord *hs_find(const uint8_t *bssid) {
+static HsRecord *hs20_find(const uint8_t *bssid) {
   for (int i = 0; i < HS_MAX_APS; i++)
-    if (g_hs.aps[i].active && hs_mac_eq(g_hs.aps[i].bssid, bssid))
+    if (g_hs.aps[i].active && hs20_mac_eq(g_hs.aps[i].bssid, bssid))
       return &g_hs.aps[i];
   return nullptr;
 }
 
-static HsRecord *hs_alloc(const uint8_t *bssid) {
+static HsRecord *hs20_alloc(const uint8_t *bssid) {
   for (int i = 0; i < HS_MAX_APS; i++) {
     if (!g_hs.aps[i].active) {
       memset(&g_hs.aps[i], 0, sizeof(g_hs.aps[i]));
@@ -89,7 +89,7 @@ static HsRecord *hs_alloc(const uint8_t *bssid) {
   return &g_hs.aps[idx];
 }
 
-static void hs_parse_interworking(HsRecord *r, const uint8_t *d, uint8_t len) {
+static void hs20_parse_interworking(HsRecord *r, const uint8_t *d, uint8_t len) {
   if (len < 1)
     return;
   r->interworking = true;
@@ -102,7 +102,7 @@ static void hs_parse_interworking(HsRecord *r, const uint8_t *d, uint8_t len) {
   r->anqp_capable = true;
 }
 
-static void hs_parse_hs20(HsRecord *r, const uint8_t *d, uint8_t len) {
+static void hs20_parse_hs20(HsRecord *r, const uint8_t *d, uint8_t len) {
   // Vendor specific: OUI 50:6F:9A, type 0x10
   if (len < 5)
     return;
@@ -110,15 +110,15 @@ static void hs_parse_hs20(HsRecord *r, const uint8_t *d, uint8_t len) {
     return;
   r->hs20 = true;
   if (len >= 5) {
-    uint8_t hs_ind = d[4];
-    r->dgaf_disabled = (hs_ind & 0x40) != 0;
-    r->osu_providers = (hs_ind & 0x10) != 0;
-    r->anonymous_nai = (hs_ind & 0x20) != 0;
-    r->hs20_version = (hs_ind >> 4) & 0x0f;
+    uint8_t hs20_ind = d[4];
+    r->dgaf_disabled = (hs20_ind & 0x40) != 0;
+    r->osu_providers = (hs20_ind & 0x10) != 0;
+    r->anonymous_nai = (hs20_ind & 0x20) != 0;
+    r->hs20_version = (hs20_ind >> 4) & 0x0f;
   }
 }
 
-static void hs_parse_roaming_consortium(HsRecord *r, const uint8_t *d, uint8_t len) {
+static void hs20_parse_roaming_consortium(HsRecord *r, const uint8_t *d, uint8_t len) {
   if (len < 2)
     return;
   uint8_t num_anqp = d[0];
@@ -139,15 +139,15 @@ static void hs_parse_roaming_consortium(HsRecord *r, const uint8_t *d, uint8_t l
   (void)num_anqp;
 }
 
-void hs_ingest_frame(const uint8_t *payload, int payload_len, const uint8_t *bssid, int8_t rssi,
-                     uint8_t ch) {
+void hs20_ingest_frame(const uint8_t *payload, int payload_len, const uint8_t *bssid, int8_t rssi,
+                       uint8_t ch) {
   if (!g_hs.running || payload_len < 12)
     return;
   g_hs.frames_seen++;
 
-  HsRecord *r = hs_find(bssid);
+  HsRecord *r = hs20_find(bssid);
   if (!r)
-    r = hs_alloc(bssid);
+    r = hs20_alloc(bssid);
   if (!r)
     return;
 
@@ -167,30 +167,30 @@ void hs_ingest_frame(const uint8_t *payload, int payload_len, const uint8_t *bss
       memcpy(r->ssid, edata, elen);
       r->ssid[elen] = 0;
     } else if (eid == 107) {
-      hs_parse_interworking(r, edata, elen);
+      hs20_parse_interworking(r, edata, elen);
     } else if (eid == 111) {
-      hs_parse_roaming_consortium(r, edata, elen);
+      hs20_parse_roaming_consortium(r, edata, elen);
     } else if (eid == 221 && elen >= 4) {
-      hs_parse_hs20(r, edata, elen);
+      hs20_parse_hs20(r, edata, elen);
     }
     offset += 2 + elen;
   }
 }
 
-static String hs_mac_str(const uint8_t *m) {
+static String hs20_mac_str(const uint8_t *m) {
   char buf[18];
   snprintf(buf, sizeof(buf), "%02X:%02X:%02X:%02X:%02X:%02X", m[0], m[1], m[2], m[3], m[4], m[5]);
   return String(buf);
 }
 
-static String hs_oi_hex(const HsRoamOI &oi) {
+static String hs20_oi_hex(const HsRoamOI &oi) {
   char buf[18] = {};
   for (int i = 0; i < oi.len && i < 8; i++)
     snprintf(buf + i * 2, 3, "%02X", oi.data[i]);
   return String(buf);
 }
 
-static String hs_json_all() {
+static String hs20_json_all() {
   String s = "{\"count\":" + String(g_hs.count);
   s += ",\"records\":[";
   bool first = true;
@@ -201,7 +201,7 @@ static String hs_json_all() {
     if (!first)
       s += ",";
     first = false;
-    s += "{\"bssid\":\"" + hs_mac_str(r.bssid) + "\"";
+    s += "{\"bssid\":\"" + hs20_mac_str(r.bssid) + "\"";
     s += ",\"ssid\":\"" + String(r.ssid) + "\"";
     s += ",\"ch\":" + String(r.ch);
     s += ",\"rssi\":" + String(r.rssi);
@@ -216,7 +216,7 @@ static String hs_json_all() {
     for (int j = 0; j < r.oi_count; j++) {
       if (j)
         s += ",";
-      s += "\"" + hs_oi_hex(r.oi[j]) + "\"";
+      s += "\"" + hs20_oi_hex(r.oi[j]) + "\"";
     }
     s += "]}";
   }
@@ -224,7 +224,7 @@ static String hs_json_all() {
   return s;
 }
 
-static void hs_routes() {
+static void hs20_routes() {
   extern WebServer server;
   server.on("/api/hs20_scan/start", HTTP_POST, []() {
     if (!auth_check_post())
@@ -239,7 +239,7 @@ static void hs_routes() {
     server.send(200, "application/json", "{\"ok\":1}");
   });
   server.on("/api/hs20_scan/all", HTTP_GET,
-            []() { server.send(200, "application/json", hs_json_all()); });
+            []() { server.send(200, "application/json", hs20_json_all()); });
   server.on("/api/hs20_scan/clear", HTTP_POST, []() {
     if (!auth_check_post())
       return;
