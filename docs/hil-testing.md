@@ -13,7 +13,7 @@ which require physical hardware:
 
 | Layer | What it covers | What it misses |
 |---|---|---|
-| Native unit tests (2,113 tests) | Logic, security paths, edge cases | Real WiFi/BLE driver behavior |
+| Native unit tests (2,170 tests) | Logic, security paths, edge cases | Real WiFi/BLE driver behavior |
 | AddressSanitizer + UBSan | Memory safety, undefined behavior | Hardware-specific timing |
 | Firmware build matrix (13 boards) | Compilation correctness, link-time memory budgets | Runtime correctness on target |
 

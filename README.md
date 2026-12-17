@@ -1,12 +1,12 @@
 # Phantom32
 
-All-in-one ESP32 wireless security firmware. WiFi deauth, beacon spam, BLE attacks, AirTag tracking, skimmer detection, PCAP capture, and a bunch more — 1,465 modules total. Everything runs from a web dashboard served from the ESP32 itself, no app needed.
+All-in-one ESP32 wireless security firmware. WiFi deauth, beacon spam, BLE attacks, AirTag tracking, skimmer detection, PCAP capture, and a lot more — over 80 tools in total. Everything runs from a web dashboard served from the ESP32 itself, no app needed.
 
 [![CI](https://github.com/MehaanM/Operation-Phantom32/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/MehaanM/Operation-Phantom32/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Platform: ESP32](https://img.shields.io/badge/platform-ESP32-red.svg)](https://www.espressif.com/en/products/socs/esp32)
 [![PlatformIO](https://img.shields.io/badge/build-PlatformIO%206.2.0-orange.svg)](https://platformio.org)
-[![Tests](https://img.shields.io/badge/tests-2113%20passing-brightgreen.svg)](https://github.com/MehaanM/Operation-Phantom32/actions)
+[![Tests](https://img.shields.io/badge/tests-2170%20passing-brightgreen.svg)](https://github.com/MehaanM/Operation-Phantom32/actions)
 [![Downloads](https://img.shields.io/github/downloads/MehaanM/Operation-Phantom32/total?label=downloads&color=58a6ff)](https://github.com/MehaanM/Operation-Phantom32/releases)
 [![Flash from Browser](https://img.shields.io/badge/flash-from%20browser-ff7b72.svg)](https://mehaanm.github.io/Operation-Phantom32/#flash)
 
@@ -25,9 +25,9 @@ I got tired of switching between Marauder, GhostESP, and other firmwares just to
 
 | | Phantom32 | ESP32 Marauder | GhostESP | ESP32-DIV |
 |---|---|---|---|---|
-| Modules | **1,465** | ~30 | ~40 | ~25 |
+| Tools | **80+** | ~30 | ~40 | ~25 |
 | Boards in CI | **13** | 3 | 4 | 2 |
-| Automated tests | **2,113** | 0 | 0 | 0 |
+| Automated tests | **2,170** | 0 | 0 | 0 |
 | Browser flasher | **Yes** | Yes | Yes | Yes |
 | Web dashboard | **Yes** | LCD only | Yes | Yes |
 | Screen/keyboard UI | **Yes** (OLED + TFT) | LCD only | No | No |
@@ -41,6 +41,8 @@ I got tired of switching between Marauder, GhostESP, and other firmwares just to
 | Plugin scripting | **Yes** | No | No | No |
 | Pentest reports | **Yes** | No | No | No |
 
+The tool count is the number of start endpoints the firmware actually exposes — count them yourself with `grep -rhoE '/api/[a-z0-9_]+/start' src | sort -u | wc -l`. The competitor numbers are my best estimates from their docs, so treat those as rough.
+
 **What it doesn't do:**
 - Not faster or stealthier than other tools at any specific technique — limited by the ESP32's WiFi stack
 - Not a replacement for professional audit tools — it's a pocket device for messing around on your own network
@@ -50,9 +52,11 @@ I got tired of switching between Marauder, GhostESP, and other firmwares just to
 
 ## Tools
 
-### WiFi (29 tools)
+### WiFi (70 tools)
 
 Beacon spam, deauth, evil twin, probe flood/harvest, device tracker, channel hopper, KARMA, PMKID capture, handshake capture, CSA/BTM/EAP/auth/nav/action/WPA3/management flooding, deauth storm/multi/chan-hop, advanced beacons, SSID fuzzer, honeypot, ESP-NOW flood, PCAP capture, and Aegis (passive anomaly detection for deauth storms, rogue APs, etc).
+
+On top of the classics, there's a full 802.11ax/6E/7 and WPA3/OWE/DPP suite: airtime and TWT attacks, MU-BAR and MU-EDCA abuse, spatial reuse and BSS color spoofing, MLO and FILS probes, SAE and OWE floods, and Hotspot 2.0 tooling (ANQP, NAI realm, HS20). That deeper protocol coverage is where most of the tool count comes from — it's **PSRAM-only** (compiled into WROVER/S3-class builds), so non-PSRAM LITE boards run the ~36-tool core set instead.
 
 ### Bluetooth (2 tools)
 
@@ -113,7 +117,7 @@ One-click wireless security assessment that generates an HTML report:
 
 Boards with PSRAM (WROVER, S3) also get: per-tool TX graphs, per-BSSID RSSI history, sequence number tracking, STA/AP association tracking, and scan result caching.
 
-The four features above — Sub-GHz radio, SD card logging, plugin scripting, and pentest reports — are also PSRAM-only. They add too much flash to fit the non-PSRAM (LITE) boards within budget, so they are compiled in only on WROVER and S3-class boards.
+The four features above — Sub-GHz radio, SD card logging, plugin scripting, and pentest reports — are also PSRAM-only, along with the advanced 802.11ax/6E/7 + WPA3/OWE/DPP tool suite described under WiFi. They add too much flash and RAM to fit the non-PSRAM (LITE) boards within budget, so they are compiled in only on PSRAM boards (WROVER/S3-class). LITE boards run the ~36-tool core set.
 
 ---
 
@@ -216,7 +220,7 @@ More detail in [docs/architecture.md](./docs/architecture.md).
 
 Every push runs:
 
-- 2,113 unit tests (native + AddressSanitizer + UBSan)
+- 2,170 unit tests (native + AddressSanitizer + UBSan)
 - Coverage check (85% line, 80% branch minimum)
 - Static analysis + secret scanning (gitleaks on full history)
 - Dependency audit (pip-audit)

@@ -57,7 +57,7 @@ blocks.
   split to maintain.
 - Tests can cover the full module logic, including state machine transitions,
   threshold calculations, and trend detection, without hardware.
-- 2,113 test cases run on a laptop in ~30 seconds with no flash/upload cycle.
+- 2,170 test cases run on a laptop in ~30 seconds with no flash/upload cycle.
 - Coverage measurement (`native_cov` environment) covers the actual firmware
   source, not a separate stub.
 

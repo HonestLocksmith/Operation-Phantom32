@@ -60,7 +60,7 @@ representations.
 ## Consequences
 
 **Positive:**
-- `pio test -e native` runs all 2,113 tests with no additional setup.
+- `pio test -e native` runs all 2,170 tests with no additional setup.
 - Unity's minimal dependency set (a few hundred lines of C) means
   AddressSanitizer and UBSan link cleanly with `-fsanitize=address,undefined`
   without framework-level workarounds.
