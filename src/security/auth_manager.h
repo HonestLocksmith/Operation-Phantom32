@@ -93,18 +93,23 @@ struct AmIpRecord {
 // STATE
 // ============================================================
 
-static AmSession g_am_sessions[AM_SESSION_MAX] = {};
-static AmIpRecord g_am_ips[AM_MAX_IPS] = {};
-static char g_am_password_hash[AM_PBKDF2_KEY_LEN * 2 + 1] = {};  // PBKDF2 hex
-static uint8_t g_am_password_salt[AM_PBKDF2_SALT_LEN] = {};      // random salt
-static char g_am_ap_wifi_password[AM_WIFI_PASS_LEN + 1] = {};    // per-device AP WiFi password
-static char g_am_api_key[AM_API_KEY_LEN * 2 + 1] = {};
-static bool g_am_initialized = false;
+// Externed here, defined once in auth_manager.cpp (ADR-009) so the session
+// store, lockout table, and credential hashes are a single shared instance.
+// A module pulled into its own translation unit then authenticates against the
+// same state main.cpp sees, instead of a private, empty copy that would reject
+// every request.
+extern AmSession g_am_sessions[AM_SESSION_MAX];
+extern AmIpRecord g_am_ips[AM_MAX_IPS];
+extern char g_am_password_hash[AM_PBKDF2_KEY_LEN * 2 + 1];  // PBKDF2 hex
+extern uint8_t g_am_password_salt[AM_PBKDF2_SALT_LEN];      // random salt
+extern char g_am_ap_wifi_password[AM_WIFI_PASS_LEN + 1];    // per-device AP WiFi password
+extern char g_am_api_key[AM_API_KEY_LEN * 2 + 1];
+extern bool g_am_initialized;
 
-static uint32_t g_am_total_logins = 0;
-static uint32_t g_am_total_failures = 0;
-static uint32_t g_am_total_logouts = 0;
-static uint32_t g_am_lockout_events = 0;
+extern uint32_t g_am_total_logins;
+extern uint32_t g_am_total_failures;
+extern uint32_t g_am_total_logouts;
+extern uint32_t g_am_lockout_events;
 
 // ============================================================
 // HELPERS

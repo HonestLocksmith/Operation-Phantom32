@@ -4,8 +4,10 @@
 #include <WiFi.h>
 #include <cstring>
 
-static void (*tool_wifi_suspend)() = nullptr;
-static void (*tool_wifi_resume)() = nullptr;
+// Defined once in module.cpp so the tool registry is a single shared instance
+// across translation units (see ADR-009). main.cpp assigns these hooks at setup.
+extern void (*tool_wifi_suspend)();
+extern void (*tool_wifi_resume)();
 
 struct ToolModule {
   const char *slug;
@@ -28,9 +30,12 @@ struct ToolModule {
 #else
 #define MAX_TOOLS 48
 #endif
-static ToolModule g_tools[MAX_TOOLS];
-static int g_tool_count = 0;
-static const char *g_active = nullptr;
+// The tool registry: externed here, defined once in module.cpp (ADR-009) so
+// every translation unit that includes module.h shares one registry rather
+// than getting its own private (empty) copy.
+extern ToolModule g_tools[MAX_TOOLS];
+extern int g_tool_count;
+extern const char *g_active;
 
 inline void tool_register(const ToolModule &m) {
   if (g_tool_count < MAX_TOOLS)
