@@ -27,6 +27,12 @@ and this project uses [Semantic Versioning](https://semver.org/).
   CLI/menu/HTTP-reachable on PSRAM boards.
 
 ### Fixed
+- Dashboard modules no longer get stuck on BUSY from API requests being
+  redirected to the dashboard: the 404 handler returned a 302 to `/dashboard`
+  for *every* unmatched path, so `fetch()` followed it, received the dashboard
+  HTML, and threw `Unexpected token '<'` in `r.json()` whenever a board didn't
+  register an endpoint the UI polls. Unknown `/api/` paths now return a JSON
+  404; only genuine page navigations are redirected. (Fixes #6.)
 - Dashboard tool actions no longer return HTTP 403: `am_check_csrf()` now also
   accepts a verified same-origin request (Origin/Referer host matches the Host
   header) as CSRF proof, so the device's own pages — which POST via `fetch()`

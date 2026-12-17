@@ -1158,6 +1158,16 @@ void setup() {
 
   // ---- 404 handler ----
   server.onNotFound([]() {
+    // API clients expect JSON. Redirecting an unknown /api/ request to the
+    // dashboard made fetch() follow the 302, receive the dashboard HTML, and
+    // throw "Unexpected token '<'" in r.json() — which left dashboard modules
+    // stuck on BUSY whenever a board didn't register an endpoint the UI polls.
+    // Answer unknown /api/ paths with a real JSON 404; only redirect genuine
+    // page navigations to the dashboard.
+    if (server.uri().startsWith("/api/")) {
+      server.send(404, "application/json", "{\"error\":\"Not found\"}");
+      return;
+    }
     server.sendHeader("Location", "http://192.168.4.1/dashboard");
     server.send(302, "text/plain", "");
   });
