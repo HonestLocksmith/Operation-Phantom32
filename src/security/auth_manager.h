@@ -764,46 +764,13 @@ static bool am_check_csrf() {
 // AUTHENTICATION CHECK (call from every route handler)
 // ============================================================
 
-static bool auth_check() {
-  if (!g_am_initialized)
-    return false;
+// Defined once in auth_manager.cpp (ADR-009) so every route handler across
+// every translation unit calls one shared copy instead of duplicating the
+// check (and its flash cost) into each module's TU.
+bool auth_check();
 
-  String client_ip = server.client().remoteIP().toString();
-
-  // Check IP lockout before any credential validation.
-  if (am_ip_is_locked(client_ip.c_str()))
-    return false;
-
-  // Check API key (for scripted access).
-  String api_key = am_extract_api_key();
-  if (api_key.length() > 0) {
-    if (am_ct_strcmp(api_key.c_str(), g_am_api_key))
-      return true;
-    am_ip_record_fail(client_ip.c_str());
-    return false;
-  }
-
-  // Check session token.
-  String tok = am_extract_token_from_request();
-  if (tok.length() == 0)
-    return false;
-
-  AmSession *s = am_session_find(tok.c_str());
-  if (!s)
-    return false;
-
-  // Refresh idle timer.
-  s->last_active_s = millis() / 1000;
-  return true;
-}
-
-// Send 401 JSON response.
-static void auth_reject() {
-  server.sendHeader("WWW-Authenticate", "Bearer realm=\"Phantom32\"");
-  server.send(
-      401, "application/json",
-      "{\"error\":\"Unauthorized\",\"hint\":\"POST /login with {\\\"password\\\":\\\"...\\\"}\"}");
-}
+// Send 401 JSON response. Defined in auth_manager.cpp (ADR-009).
+void auth_reject();
 
 // Send 403 JSON response (IP locked).
 static void auth_reject_locked() {
@@ -813,17 +780,8 @@ static void auth_reject_locked() {
 
 // Combined auth + CSRF check for POST endpoints.
 // Sends appropriate error response (401 or 403) on failure.
-static bool auth_check_post() {
-  if (!auth_check()) {
-    auth_reject();
-    return false;
-  }
-  if (!am_check_csrf()) {
-    server.send(403, "application/json", "{\"error\":\"Invalid or missing CSRF token\"}");
-    return false;
-  }
-  return true;
-}
+// Defined in auth_manager.cpp (ADR-009).
+bool auth_check_post();
 
 // ============================================================
 // LOGIN HTML PAGE (PROGMEM)
