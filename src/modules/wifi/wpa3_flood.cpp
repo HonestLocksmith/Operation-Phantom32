@@ -14,7 +14,7 @@ static bool w3_running = false;
 static uint8_t w3_bssid[6] = {0};
 static uint8_t w3_ch = 6;
 static volatile uint32_t w3_sent = 0;
-// 0=commit, 1=confirm, 2=both, 3=eap_start, 4=transition_deauth, 5=pmkid_exhaust
+// mode values: 0 commit, 1 confirm, 2 both, 3 eap_start, 4 transition_deauth, 5 pmkid_exhaust
 static uint8_t w3_mode = 0;
 static TaskHandle_t w3_task = nullptr;
 
