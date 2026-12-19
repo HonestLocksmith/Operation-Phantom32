@@ -1,14 +1,12 @@
 name: Hardware-in-the-Loop (HIL)
 
-# Disabled until a self-hosted runner with label 'hil-esp32' is registered.
-# To enable on every push to main, change the trigger below to:
-#   on:
-#     push:
-#       branches: [ main ]
-#     workflow_dispatch:
-#
-# See docs/hil-testing.md for setup instructions.
+# The offline harness self-check (hil-selfcheck) runs on every push to main and
+# needs no hardware. The on-device jobs (build + flash + run) execute only on
+# manual workflow_dispatch, and require a self-hosted runner labelled
+# 'hil-esp32' with a board attached. See docs/hil-testing.md for setup.
 on:
+  push:
+    branches: [ main ]
   workflow_dispatch:
     inputs:
       board_env:
@@ -25,10 +23,32 @@ permissions:
 
 jobs:
   # ----------------------------------------------------------------
-  # Build firmware artifact for the target board
+  # Offline harness self-check — runs on every push, needs no hardware.
+  # Validates the HIL runner's own parsing/decision logic so the harness
+  # cannot silently rot while the on-device jobs wait for a runner.
+  # ----------------------------------------------------------------
+  hil-selfcheck:
+    name: HIL harness self-check (offline)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: '3.11'
+
+      - name: Validate harness logic
+        run: python3 scripts/hil_runner.py --self-check
+
+  # ----------------------------------------------------------------
+  # Build firmware artifact for the target board (manual dispatch only)
   # ----------------------------------------------------------------
   build-hil-firmware:
     name: Build firmware (${{ github.event.inputs.board_env || 'doom' }})
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
@@ -69,6 +89,7 @@ jobs:
   # ----------------------------------------------------------------
   hil-tests:
     name: HIL tests (${{ needs.build-hil-firmware.outputs.env }})
+    if: github.event_name == 'workflow_dispatch'
     needs: build-hil-firmware
     # Requires a self-hosted runner registered with the label 'hil-esp32'.
     # Register one with:
@@ -123,6 +144,9 @@ jobs:
         #   - OTA unsigned firmware rejection
         #   - CSRF enforcement on POST endpoints
         #   - NVS persistence across reboots
+        #   - Tool lifecycle: start/stop every registered tool, assert the
+        #     device stays responsive with heap above floor (RF effect needs a
+        #     companion-radio rig and is out of scope for a single board)
         # Exit code 0 = all assertions passed.
 
       - name: Upload HIL report

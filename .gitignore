@@ -7,3 +7,7 @@ coverage.info
 coverage_filtered.info
 keys/phantom32_signing.pem
 website/firmware/
+
+# Python bytecode
+__pycache__/
+*.pyc

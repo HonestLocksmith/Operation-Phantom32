@@ -176,12 +176,21 @@ jobs:
                --ignore-errors mismatch,inconsistent,unsupported,deprecated \
                --rc branch_coverage=1 \
                2>/dev/null || true
+          # Real tool modules pulled into test_*_real suites are exercised by
+          # those host tests plus the HIL harness, but contain large HTTP-route,
+          # captive-portal and RF-transmit sections that cannot run on the host.
+          # They were not in the native coverage set before the real-logic tests
+          # existed, so exclude them to keep the gate a stable src/ signal.
           lcov --remove coverage.info \
                '/usr/*' \
                '*/.platformio/*' \
                '*/.pio/libdeps/*' \
                '*/.pio/build/unity_config/*' \
                '*/test/*' \
+               '*/src/modules/wifi/probe_flood.cpp' \
+               '*/src/modules/wifi/deauth_storm.cpp' \
+               '*/src/modules/wifi/evil_twin.cpp' \
+               '*/src/modules/recon/device_tracker.cpp' \
                --output-file coverage_filtered.info \
                --rc branch_coverage=1 \
                --ignore-errors deprecated,inconsistent,unsupported \

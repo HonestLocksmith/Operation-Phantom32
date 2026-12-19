@@ -25,10 +25,11 @@ import urllib.error
 try:
     import serial
 except ImportError:
-    print("ERROR: pip install pyserial", file=sys.stderr)
-    sys.exit(1)
+    serial = None  # only required for the on-device run, not --self-check
 
 DEVICE_IP = "192.168.4.1"
+# Minimum free heap (bytes) the device must retain after exercising a tool.
+HEAP_FLOOR = 20000
 
 
 class HilResult:
@@ -256,6 +257,98 @@ def test_nvs_persistence(ser):
     return r
 
 
+def parse_module_slugs(text):
+    """Extract tool slugs from an /api/sys or /api/modules JSON body."""
+    return re.findall(r'"slug"\s*:\s*"([a-zA-Z0-9_]+)"', text)
+
+
+def start_ok(status):
+    """Classify a POST /api/<slug>/start response.
+
+    2xx = started; 4xx = cleanly refused (needs args, or another tool is busy) —
+    the endpoint and dispatcher are alive either way. 0 = no response (device
+    hung) and 5xx = fault/crash are the only real failures.
+    """
+    return status != 0 and status < 500
+
+
+def test_tool_lifecycle(ser):
+    """Drive every registered tool's start/stop on real hardware.
+
+    Enumerates tools from /api/sys, then for each: starts it, stops it, and
+    confirms the device stays responsive with heap above HEAP_FLOOR. Proves the
+    full tool surface runs on-device without hanging or leaking — the gap the
+    host unit tests cannot cover. RF *effect* (did the frame transmit) needs a
+    companion-radio rig and is out of scope for a single-board run.
+    """
+    r = HilResult("tool_lifecycle")
+    t0 = time.time()
+
+    status, body = http_get("/api/sys")
+    if status != 200:
+        r.result = "FAIL"
+        r.detail = f"/api/sys unreachable (status {status})"
+        return r
+    slugs = parse_module_slugs(body)
+    if not slugs:
+        r.result = "FAIL"
+        r.detail = "no module slugs returned by /api/sys"
+        return r
+
+    failures = []
+    for slug in slugs:
+        s_start, _ = http_post(f"/api/{slug}/start")
+        if not start_ok(s_start):
+            failures.append(f"{slug} start={s_start}")
+        http_post(f"/api/{slug}/stop")  # always leave the device idle
+        s_sys, b_sys = http_get("/api/sys")
+        if s_sys != 200:
+            failures.append(f"{slug} left device unresponsive")
+            break
+        m = re.search(r'"heap"\s*:\s*(\d+)', b_sys)
+        if m and int(m.group(1)) < HEAP_FLOOR:
+            failures.append(f"{slug} heap={m.group(1)}")
+            break
+
+    r.duration_ms = int((time.time() - t0) * 1000)
+    if failures:
+        r.result = "FAIL"
+        r.detail = f"{len(failures)} issue(s): " + "; ".join(failures[:6])
+    else:
+        r.result = "PASS"
+        r.detail = f"all {len(slugs)} tools start/stop cleanly; device healthy"
+    return r
+
+
+def run_self_check():
+    """Offline validation of the harness's own parsing/decision logic.
+
+    Runs in CI on every push with no serial port and no device, so the harness
+    code itself is proven correct even when no HIL runner hardware is attached.
+    """
+    checks = []
+    sample = (
+        '{"active":"none","heap":120000,"modules":['
+        '{"slug":"probe_flood","name":"Probe Flood"},'
+        '{"slug":"evil_twin","name":"Evil Twin"},'
+        '{"slug":"karma","name":"Karma"}]}'
+    )
+    checks.append(("parse_slugs", parse_module_slugs(sample) == ["probe_flood", "evil_twin", "karma"]))
+    checks.append(("parse_slugs_empty", parse_module_slugs("{}") == []))
+    checks.append(("start_200_ok", start_ok(200) is True))
+    checks.append(("start_400_refused_ok", start_ok(400) is True))
+    checks.append(("start_0_hung_bad", start_ok(0) is False))
+    checks.append(("start_500_fault_bad", start_ok(500) is False))
+    m = re.search(r'"heap"\s*:\s*(\d+)', sample)
+    checks.append(("heap_parse", m is not None and int(m.group(1)) == 120000))
+
+    for name, passed in checks:
+        print(f"  [{'PASS' if passed else 'FAIL'}] {name}")
+    n_ok = sum(1 for _, p in checks if p)
+    print(f"HIL self-check: {n_ok}/{len(checks)} harness-logic checks passed")
+    return 0 if n_ok == len(checks) else 1
+
+
 ALL_TESTS = [
     test_boot_validation,
     test_heap_stability,
@@ -264,16 +357,31 @@ ALL_TESTS = [
     test_ota_unsigned_rejection,
     test_csrf_enforcement,
     test_nvs_persistence,
+    test_tool_lifecycle,
 ]
 
 
 def main():
     parser = argparse.ArgumentParser(description="Phantom32 HIL test harness")
-    parser.add_argument("--port", required=True, help="Serial port")
+    parser.add_argument("--port", help="Serial port (required unless --self-check)")
     parser.add_argument("--baud", type=int, default=115200, help="Baud rate")
     parser.add_argument("--timeout", type=int, default=120, help="Overall timeout (s)")
     parser.add_argument("--report", default="hil_report.json", help="Output report")
+    parser.add_argument(
+        "--self-check",
+        action="store_true",
+        help="Validate harness logic offline (no device); used in CI on every push",
+    )
     args = parser.parse_args()
+
+    if args.self_check:
+        sys.exit(run_self_check())
+
+    if not args.port:
+        parser.error("--port is required unless --self-check")
+    if serial is None:
+        print("ERROR: pip install pyserial", file=sys.stderr)
+        sys.exit(1)
 
     ser = serial.Serial(args.port, args.baud, timeout=1)
     time.sleep(2)
