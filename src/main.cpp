@@ -163,7 +163,7 @@ static BrowserFlasher *g_browser_flasher;
 // SYSTEM CONSTANTS
 // ============================================================
 
-#define PHANTOM32_VERSION "3.8.0"
+#define PHANTOM32_VERSION "3.9.0"
 #define PHANTOM32_VERSION_MAJOR 3
 #define PHANTOM32_VERSION_MINOR 8
 #define PHANTOM32_BUILD_DATE __DATE__ " " __TIME__

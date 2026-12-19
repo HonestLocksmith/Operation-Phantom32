@@ -6,6 +6,26 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [3.9.0] - 2026-12-19
+
+### Added
+- `probe` and `stormdeauth` are now real active transmitters, not just
+  detectors. `probe` floods randomised probe requests (random
+  locally-administered source MAC + a rotating SSID pool); `stormdeauth`
+  runs an 8-vector deauth/disassoc storm (deauth and disassoc, forward
+  AP→STA and reversed STA→AP, targeted and broadcast, cycled across 802.11
+  reason codes 1/2/4/7) with `bssid=`/`sta=`/`channel=` parameters. Both
+  keep their existing detection logic and expose start/stop through the
+  registry, serial CLI and HTTP (`/api/pfl/start|stop`, `/api/das/start|stop`).
+- `scripts/tool_capability_contract.py`: a static check, now a CI job, that
+  proves every registered tool calls the hardware primitive its
+  `(radio, passive)` declaration implies — an "attack" tool that only
+  detects, or a dead stub, fails CI without anything being run. Passes
+  83/83 with 0 violations.
+- Native tests for the new transmitters' start/stop lifecycle, MAC-query
+  parser and 802.11 frame builders (over-the-air emission remains the
+  hardware-in-the-loop harness's job).
+
 ## [3.8.0] - 2026-12-17
 
 ### Added
