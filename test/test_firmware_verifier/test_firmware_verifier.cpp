@@ -263,8 +263,7 @@ void test_different_payloads_different_signatures(void) {
 void test_same_payload_different_keys_reject(void) {
   uint8_t payload[] = {0x01, 0x02, 0x03};
   uint8_t buf[256];
-  size_t len =
-      FirmwareVerifier::buildTestImage(payload, sizeof(payload), 1, 0, TEST_KEY, buf, 256);
+  size_t len = FirmwareVerifier::buildTestImage(payload, sizeof(payload), 1, 0, TEST_KEY, buf, 256);
   FirmwareVerifier v;
   v.loadPublicKey(WRONG_KEY);
   TEST_ASSERT_EQUAL(VerifyResult::SIGNATURE_INVALID, v.verify(buf, len));
@@ -274,8 +273,7 @@ void test_zero_key_rejects_nonzero_signed(void) {
   uint8_t zero_key[FV_KEY_LEN] = {};
   uint8_t payload[] = {0xDE, 0xAD};
   uint8_t buf[256];
-  size_t len =
-      FirmwareVerifier::buildTestImage(payload, sizeof(payload), 1, 0, TEST_KEY, buf, 256);
+  size_t len = FirmwareVerifier::buildTestImage(payload, sizeof(payload), 1, 0, TEST_KEY, buf, 256);
   FirmwareVerifier v;
   v.loadPublicKey(zero_key);
   TEST_ASSERT_EQUAL(VerifyResult::SIGNATURE_INVALID, v.verify(buf, len));
@@ -316,6 +314,45 @@ void test_last_result_persists(void) {
   TEST_ASSERT_EQUAL(VerifyResult::BAD_MAGIC, v.lastResult());
 }
 
+// ---- Streaming header authentication (used by the OTA updater) ----
+
+void test_verify_header_signature_ok(void) {
+  FirmwareVerifier v;
+  v.loadPublicKey(TEST_KEY);
+  uint8_t buf[256];
+  FirmwareVerifier::buildTestImage(SAMPLE_PAYLOAD, sizeof(SAMPLE_PAYLOAD), 1, 0, TEST_KEY, buf,
+                                   sizeof(buf));
+  FirmwareHeader hdr = {};
+  // Hand in only the header bytes — the payload is not needed to authenticate.
+  TEST_ASSERT_EQUAL(VerifyResult::OK, v.verifyHeaderSignature(buf, FV_HEADER_SIZE, hdr));
+  TEST_ASSERT_EQUAL(sizeof(SAMPLE_PAYLOAD), hdr.payloadSize);
+  // The trusted digest exposed for streaming must equal the payload's real hash.
+  uint8_t expect[FV_HASH_LEN];
+  FirmwareVerifier::testComputeSha256(SAMPLE_PAYLOAD, sizeof(SAMPLE_PAYLOAD), expect);
+  TEST_ASSERT_NOT_NULL(v.verifiedDigest());
+  TEST_ASSERT_EQUAL_UINT8_ARRAY(expect, v.verifiedDigest(), FV_HASH_LEN);
+}
+
+void test_verify_header_signature_bad_sig(void) {
+  FirmwareVerifier v;
+  v.loadPublicKey(TEST_KEY);
+  uint8_t buf[256];
+  FirmwareVerifier::buildTestImage(SAMPLE_PAYLOAD, sizeof(SAMPLE_PAYLOAD), 1, 0, TEST_KEY, buf,
+                                   sizeof(buf));
+  buf[42] ^= 0xFF;  // corrupt signature
+  FirmwareHeader hdr = {};
+  TEST_ASSERT_EQUAL(VerifyResult::SIGNATURE_INVALID,
+                    v.verifyHeaderSignature(buf, FV_HEADER_SIZE, hdr));
+}
+
+void test_verify_header_signature_too_short(void) {
+  FirmwareVerifier v;
+  v.loadPublicKey(TEST_KEY);
+  uint8_t buf[FV_HEADER_SIZE];
+  FirmwareHeader hdr = {};
+  TEST_ASSERT_EQUAL(VerifyResult::TOO_SHORT, v.verifyHeaderSignature(buf, FV_HEADER_SIZE - 1, hdr));
+}
+
 int main(void) {
   UNITY_BEGIN();
   RUN_TEST(test_no_key_loaded);
@@ -344,5 +381,8 @@ int main(void) {
   RUN_TEST(test_build_image_buffer_too_small);
   RUN_TEST(test_empty_payload);
   RUN_TEST(test_last_result_persists);
+  RUN_TEST(test_verify_header_signature_ok);
+  RUN_TEST(test_verify_header_signature_bad_sig);
+  RUN_TEST(test_verify_header_signature_too_short);
   return UNITY_END();
 }

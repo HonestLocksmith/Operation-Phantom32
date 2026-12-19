@@ -297,6 +297,95 @@ static void test_no_unsigned_path_to_flash() {
   TEST_ASSERT_FALSE(bf.isSignatureVerified());
 }
 
+// ---- Streaming OTA path: stageHeader() authenticates the header alone, then
+// the payload is streamed through the same writeChunk()/finalize() machinery
+// without ever buffering the whole image. These prove the OTA updater's new
+// constant-memory path behaves identically to the whole-image path. ----
+
+static void test_stage_header_valid() {
+  FirmwareVerifier fv;
+  fv.loadPublicKey(TEST_KEY);
+  BrowserFlasher bf;
+  bf.setVerifier(&fv);
+  uint8_t buf[256];
+  FirmwareVerifier::buildTestImage(PAYLOAD, sizeof(PAYLOAD), 1, 0, TEST_KEY, buf, sizeof(buf));
+  // Only the header is handed in — the payload is not present yet.
+  TEST_ASSERT_TRUE(bf.stageHeader(buf, (uint32_t)FV_HEADER_SIZE));
+  TEST_ASSERT_EQUAL(FlashStage::STAGED, bf.progress().stage);
+  TEST_ASSERT_TRUE(bf.isSignatureVerified());
+  TEST_ASSERT_EQUAL(sizeof(PAYLOAD), bf.firmware().size);
+}
+
+static void test_stage_header_bad_magic() {
+  FirmwareVerifier fv;
+  fv.loadPublicKey(TEST_KEY);
+  BrowserFlasher bf;
+  bf.setVerifier(&fv);
+  uint8_t buf[256];
+  FirmwareVerifier::buildTestImage(PAYLOAD, sizeof(PAYLOAD), 1, 0, TEST_KEY, buf, sizeof(buf));
+  buf[0] = 0xFF;
+  TEST_ASSERT_FALSE(bf.stageHeader(buf, (uint32_t)FV_HEADER_SIZE));
+  TEST_ASSERT_EQUAL(FlashError::INVALID_MAGIC, bf.progress().error);
+}
+
+static void test_stage_header_bad_signature() {
+  FirmwareVerifier fv;
+  fv.loadPublicKey(TEST_KEY);
+  BrowserFlasher bf;
+  bf.setVerifier(&fv);
+  uint8_t buf[256];
+  FirmwareVerifier::buildTestImage(PAYLOAD, sizeof(PAYLOAD), 1, 0, TEST_KEY, buf, sizeof(buf));
+  buf[42] ^= 0xFF;  // flip a signature byte
+  TEST_ASSERT_FALSE(bf.stageHeader(buf, (uint32_t)FV_HEADER_SIZE));
+  TEST_ASSERT_EQUAL(FlashError::SIGNATURE_INVALID, bf.progress().error);
+}
+
+static void test_stage_header_no_key() {
+  FirmwareVerifier fv;  // no key loaded
+  BrowserFlasher bf;
+  bf.setVerifier(&fv);
+  uint8_t buf[256];
+  FirmwareVerifier::buildTestImage(PAYLOAD, sizeof(PAYLOAD), 1, 0, TEST_KEY, buf, sizeof(buf));
+  TEST_ASSERT_FALSE(bf.stageHeader(buf, (uint32_t)FV_HEADER_SIZE));
+  TEST_ASSERT_EQUAL(FlashStage::FAILED, bf.progress().stage);
+}
+
+static void test_streaming_flash_roundtrip() {
+  FirmwareVerifier fv;
+  fv.loadPublicKey(TEST_KEY);
+  BrowserFlasher bf;
+  bf.setVerifier(&fv);
+  uint8_t buf[256];
+  FirmwareVerifier::buildTestImage(PAYLOAD, sizeof(PAYLOAD), 1, 0, TEST_KEY, buf, sizeof(buf));
+  TEST_ASSERT_TRUE(bf.stageHeader(buf, (uint32_t)FV_HEADER_SIZE));
+  TEST_ASSERT_TRUE(bf.beginFlash());
+  // stream the payload in two chunks, as the OTA task does
+  TEST_ASSERT_TRUE(bf.writeChunk(payloadPtr(buf), 4));
+  TEST_ASSERT_TRUE(bf.writeChunk(payloadPtr(buf) + 4, sizeof(PAYLOAD) - 4));
+  TEST_ASSERT_TRUE(bf.finalize());
+  TEST_ASSERT_EQUAL(FlashStage::COMPLETE, bf.progress().stage);
+}
+
+static void test_streaming_tampered_payload_rejected() {
+  // The header is authentic (passes stageHeader) but the streamed payload is
+  // altered in transit. finalize() must still refuse to commit — this is the
+  // security guarantee that makes streaming-before-full-verify safe.
+  FirmwareVerifier fv;
+  fv.loadPublicKey(TEST_KEY);
+  BrowserFlasher bf;
+  bf.setVerifier(&fv);
+  uint8_t buf[256];
+  FirmwareVerifier::buildTestImage(PAYLOAD, sizeof(PAYLOAD), 1, 0, TEST_KEY, buf, sizeof(buf));
+  TEST_ASSERT_TRUE(bf.stageHeader(buf, (uint32_t)FV_HEADER_SIZE));
+  TEST_ASSERT_TRUE(bf.beginFlash());
+  uint8_t tampered[sizeof(PAYLOAD)];
+  memcpy(tampered, PAYLOAD, sizeof(PAYLOAD));
+  tampered[3] ^= 0x01;  // one bit different
+  bf.writeChunk(tampered, sizeof(PAYLOAD));
+  TEST_ASSERT_FALSE(bf.finalize());
+  TEST_ASSERT_EQUAL(FlashError::VERIFY_FAILED, bf.progress().error);
+}
+
 static void test_embedded_key_loads() {
   FirmwareVerifier fv;
   TEST_ASSERT_TRUE(fv.loadEmbeddedKey());
@@ -326,6 +415,12 @@ int main() {
   RUN_TEST(test_export_json);
   RUN_TEST(test_verified_digest_bound);
   RUN_TEST(test_no_unsigned_path_to_flash);
+  RUN_TEST(test_stage_header_valid);
+  RUN_TEST(test_stage_header_bad_magic);
+  RUN_TEST(test_stage_header_bad_signature);
+  RUN_TEST(test_stage_header_no_key);
+  RUN_TEST(test_streaming_flash_roundtrip);
+  RUN_TEST(test_streaming_tampered_payload_rejected);
   RUN_TEST(test_embedded_key_loads);
   return UNITY_END();
 }

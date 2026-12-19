@@ -100,6 +100,49 @@ class BrowserFlasher {
     return true;
   }
 
+  // Streaming variant of validateSignedImage: authenticate the header alone and
+  // arm the flasher so beginFlash()/writeChunk()/finalize() can stream the
+  // payload straight to flash with no whole-image RAM buffer. The commit is
+  // still gated the same way — finalize() hashes everything written and refuses
+  // to switch the boot partition unless it matches this signed digest — so a
+  // tampered payload that slips past the header check is still rejected before
+  // anything becomes bootable.
+  bool stageHeader(const uint8_t *header, uint32_t headerLen) {
+    resetProgress();
+    progress_.stage = FlashStage::VALIDATING;
+
+    if (!verifier_ || !verifier_->hasKey()) {
+      progress_.error = FlashError::SIGNATURE_INVALID;
+      progress_.stage = FlashStage::FAILED;
+      return false;
+    }
+
+    FirmwareHeader hdr = {};
+    VerifyResult vr = verifier_->verifyHeaderSignature(header, headerLen, hdr);
+    if (vr != VerifyResult::OK) {
+      if (vr == VerifyResult::BAD_MAGIC)
+        progress_.error = FlashError::INVALID_MAGIC;
+      else if (vr == VerifyResult::TOO_LARGE)
+        progress_.error = FlashError::TOO_LARGE;
+      else
+        progress_.error = FlashError::SIGNATURE_INVALID;
+      progress_.stage = FlashStage::FAILED;
+      return false;
+    }
+
+    firmware_.magic = header[0];
+    firmware_.size = hdr.payloadSize;
+    firmware_.valid = true;
+    signatureVerified_ = true;
+    const uint8_t *digest = verifier_->verifiedDigest();
+    if (digest)
+      memcpy(verifiedDigest_, digest, 32);
+    verifiedImageSize_ = FV_HEADER_SIZE + hdr.payloadSize;
+    progress_.totalBytes = firmware_.size;
+    progress_.stage = FlashStage::STAGED;
+    return true;
+  }
+
   bool beginFlash() {
     if (progress_.stage != FlashStage::STAGED) {
       progress_.error = FlashError::WRITE_FAILED;

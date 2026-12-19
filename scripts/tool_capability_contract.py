@@ -219,7 +219,34 @@ print(f"\n{'slug':22} {'rad':4} {'P/A':3} {'need':20} {'res':5} files")
 for r in rows:
     print(f"{r[0]:22} {r[1]:4} {r[2]:3} {r[3]:20} {r[4]:5} {r[5]}")
 
-print(f"\n=== {len(violations)} violations ===")
+# ---- 4. wiring manifest — load-bearing route entrypoints must stay registered ----
+# A module can be fully implemented and still be unreachable if its *_routes()
+# entrypoint is never called. The signed OTA updater shipped exactly that way:
+# complete download/verify/flash code, HTTP handlers defined, but ota_routes()
+# was never called from setup(), so /api/ota/* was never mounted. Unit tests
+# and the boot smoke test can't see that — only a check that the call exists
+# can. These services are reachable features; losing the call is a regression.
+main_txt = read(os.path.join(SRC, "main.cpp"))
+REQUIRED_WIRING = [
+    "ota_routes",  # signed over-the-air firmware updates
+    "safety_routes",
+    "diag_routes",
+    "pcapmgr_routes",
+    "dashboard_routes",
+    "system_routes",
+]
+wiring_missing = [
+    name
+    for name in REQUIRED_WIRING
+    if not re.search(r"\b" + re.escape(name) + r"\s*\(\s*\)\s*;", main_txt)
+]
+
+print(f"\nwiring manifest: {len(REQUIRED_WIRING) - len(wiring_missing)}/{len(REQUIRED_WIRING)} "
+      f"required route entrypoints wired in main.cpp")
+for name in wiring_missing:
+    print(f"  [UNWIRED] {name}() is defined but never called from main.cpp — endpoints unreachable")
+
+print(f"\n=== {len(violations)} capability violations, {len(wiring_missing)} wiring violations ===")
 for v in violations:
     print(f"  [{v[4]}] {v[0]} (radio={v[1]} passive={v[2]} kind={v[6]}): {v[5]}  files={v[7]}")
-sys.exit(1 if violations else 0)
+sys.exit(1 if (violations or wiring_missing) else 0)

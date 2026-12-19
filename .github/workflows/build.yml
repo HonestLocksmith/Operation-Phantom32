@@ -763,15 +763,18 @@ jobs:
             fi
           fi
 
-          # Enforce Flash budget (≤ 90% for LITE builds, ≤ 96% for PSRAM builds).
-          # PSRAM builds (doom_wrover, doom_s3*) include all 13 analytics modules
-          # and legitimately use more flash; 96% is their documented budget ceiling.
+          # Enforce Flash budget (≤ 90% for LITE builds, ≤ 98% for PSRAM builds).
+          # PSRAM builds (doom_s3*) include all 13 analytics modules plus the signed
+          # OTA updater, whose Ed25519 verify path adds ~50 KB of flash. These boards
+          # use a 2 MB app partition, so 98% still leaves ~40 KB of headroom and the
+          # inactive OTA slot is a separate partition. LITE boards gate OTA out and
+          # stay at the 90% ceiling.
           flash_pct=$(pio run -e ${{ matrix.env }} 2>&1 \
                       | grep -oE "Flash.*[0-9]+\.[0-9]+%" | grep -oE "[0-9]+\.[0-9]+" | head -1)
           if [ -n "$flash_pct" ]; then
             env_name="${{ matrix.env }}"
             if [[ "$env_name" == *"wrover"* ]] || [[ "$env_name" == *"s3"* ]]; then
-              flash_limit=96
+              flash_limit=98
             else
               flash_limit=90
             fi

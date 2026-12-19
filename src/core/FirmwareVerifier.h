@@ -157,6 +157,58 @@ struct FirmwareVerifier {
     return lastResult_;
   }
 
+  // Streaming verification: authenticate the header ALONE, before any payload
+  // byte is available. The Ed25519 signature covers only the 42-byte signed
+  // prefix, and that prefix carries the payload's SHA-256 — so once the header
+  // is authenticated here, verifiedDigest() is the trusted expected digest that
+  // a caller compares against the hash of the payload it streams to flash. This
+  // lets an over-the-air update flash straight through without ever buffering
+  // the whole image in RAM. The hash check still happens (at the caller, over
+  // the streamed bytes); this method just moves the signature step earlier.
+  VerifyResult verifyHeaderSignature(const uint8_t *header, size_t len, FirmwareHeader &out) {
+    if (!keyLoaded_) {
+      lastResult_ = VerifyResult::NO_KEY_LOADED;
+      return lastResult_;
+    }
+    if (!header || len < FV_HEADER_SIZE) {
+      lastResult_ = VerifyResult::TOO_SHORT;
+      return lastResult_;
+    }
+    if (memcmp(header, FV_MAGIC, FV_MAGIC_LEN) != 0) {
+      lastResult_ = VerifyResult::BAD_MAGIC;
+      return lastResult_;
+    }
+
+    parseHeader(header, len, out);
+
+    if (out.payloadSize == 0 || out.payloadSize > FV_MAX_PAYLOAD) {
+      lastResult_ = VerifyResult::TOO_LARGE;
+      return lastResult_;
+    }
+
+    if (!verifyEd25519(header, 42, out.signature, pubkey_)) {
+      lastResult_ = VerifyResult::SIGNATURE_INVALID;
+      return lastResult_;
+    }
+
+    uint16_t imgVer = ((uint16_t)out.versionMajor << 8) | out.versionMinor;
+    uint16_t minVer = ((uint16_t)minMajor_ << 8) | minMinor_;
+    if (imgVer < minVer) {
+      lastResult_ = VerifyResult::VERSION_TOO_OLD;
+      return lastResult_;
+    }
+
+    lastResult_ = VerifyResult::OK;
+    verifiedPayloadSize_ = out.payloadSize;
+    verifiedMajor_ = out.versionMajor;
+    verifiedMinor_ = out.versionMinor;
+    // The digest here comes from the now-authenticated signed header, not from
+    // hashing a payload we do not yet have. The caller finishes the proof by
+    // hashing the streamed payload and comparing it to this value.
+    memcpy(verifiedDigest_, out.sha256, FV_HASH_LEN);
+    return lastResult_;
+  }
+
   VerifyResult lastResult() const { return lastResult_; }
   uint32_t verifiedPayloadSize() const { return verifiedPayloadSize_; }
   uint8_t verifiedMajor() const { return verifiedMajor_; }

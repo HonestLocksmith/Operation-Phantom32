@@ -132,9 +132,12 @@ static BrowserFlasher *g_browser_flasher;
 #include "modules/system/honeypot.h"
 #include "modules/system/pcap_mgr.h"
 #include "modules/system/pcap_export.h"
-#include "modules/system/ota_updater.h"
 #include "modules/system/workflow_chain.h"
 #ifndef PHANTOM32_LITE
+// OTA pulls in the Ed25519 verify path, which needs ~2.3 KB of DRAM. The LITE
+// boards are already at their DRAM ceiling, so signed OTA is a PSRAM-board
+// feature; LITE boards update over USB via the browser flasher instead.
+#include "modules/system/ota_updater.h"
 #include "modules/system/sdcard_manager.h"
 #include "modules/system/plugin_engine.h"
 #endif
@@ -1058,6 +1061,9 @@ void setup() {
   board_routes();
   captivePortalRoutes();
   pcapmgr_routes();
+#ifndef PHANTOM32_LITE
+  ota_routes();  // signed over-the-air firmware updates (/api/ota/*) — PSRAM boards only
+#endif
   dashboard_routes();
   system_routes();
   iv_routes();
