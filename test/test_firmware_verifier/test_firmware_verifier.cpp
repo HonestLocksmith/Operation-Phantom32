@@ -348,7 +348,7 @@ void test_verify_header_signature_bad_sig(void) {
 void test_verify_header_signature_too_short(void) {
   FirmwareVerifier v;
   v.loadPublicKey(TEST_KEY);
-  uint8_t buf[FV_HEADER_SIZE];
+  uint8_t buf[FV_HEADER_SIZE] = {0};
   FirmwareHeader hdr = {};
   TEST_ASSERT_EQUAL(VerifyResult::TOO_SHORT, v.verifyHeaderSignature(buf, FV_HEADER_SIZE - 1, hdr));
 }
