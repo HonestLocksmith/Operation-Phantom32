@@ -44,19 +44,34 @@ the modules that are deliberately not separated (below).
 - `src/core/capture.cpp` — the shared PCAP capture subsystem (file handle, byte
   counter, FS lock) that the capturing tools share.
 
-### Modules extracted (30 tool TUs)
+### Modules extracted (35 tool TUs)
 
 honeypot, i2c_sniff, spi_sniff, uart_bridge, pcap_mgr, sdcard_manager,
 cc1101_subghz; the Wi-Fi attack/analysis tools karma, deauth_multi, mgt_flood,
 null_flood, action_flood, nav_flood, btm_flood, chan_hop_deauth, csa_attack,
 espnow_flood, assoc_flood, beacon_adv, beacon_spam, eap_flood, wpa3_flood,
 handshake, pmkid_hunt, evil_portal; ble_spam; pentest_report; plugin_engine;
-pentest_wizard; smartwatch_fingerprint.
+pentest_wizard; smartwatch_fingerprint; and the former PSRAM-arena cluster
+evil_twin, probe_flood, deauth_storm, probe_harvest, device_tracker (see
+"The PSRAM-arena cluster" below).
 
 Each extraction preserves behavior: the public functions keep their names (the
 registry references them unchanged), and only the `static` reservoir copies'
 names ever collided — which they cannot now, because the amalgamation already
 proved every compiled symbol unique.
+
+### The PSRAM-arena cluster
+
+Five modules — `evil_twin`, `probe_flood`, `deauth_storm`, `probe_harvest`,
+`device_tracker` — stored their runtime state in a contiguous PSRAM arena that
+`extended_modules.h::psram_alloc_all()` (ADR-005) allocated at boot by reaching
+directly into each module's state pointer and type. That cross-module reach was
+the only thing keeping them header-only. It is removed: each module now owns its
+state privately in its `.cpp` and exposes an `X_psram_alloc()` that
+`psram_alloc_all()` calls. Allocation stays **eager and in the same order** at
+boot — only ownership moved, so there is no runtime-behavior change — while the
+modules' internal types and state pointers are no longer public. LITE boards
+keep their direct-static state (the alloc hooks are `BOARD_HAS_PSRAM`-only).
 
 ## What stays header-only, and why
 
@@ -67,15 +82,6 @@ These are deliberate boundaries, verified by build, not oversights:
   module an externally-referenced TU keeps that `.bss` resident and overflows
   internal DRAM on those boards. It is correct for it to remain a header whose
   statics are eliminated when unused.
-- **The `extended_modules.h` PSRAM-arena cluster** — `evil_twin`, `probe_flood`,
-  `deauth_storm`, `probe_harvest`, `device_tracker`. Their runtime state is not
-  owned by the modules; it is allocated as one contiguous PSRAM arena by
-  `extended_modules.h::psram_alloc_all()` (ADR-005), which references each
-  module's state pointer and type directly. Separating these modules into TUs
-  would scatter a deliberately centralised allocation and force their internal
-  types and state pointers to become public — a worse design than the arena.
-  They stay header-only until/unless the arena itself is refactored so each
-  module owns and allocates its own state (see follow-up).
 - **The uncompiled module reservoir** — the root-level headers that are not
   `#include`d by any compiled TU (e.g. `evidence_packager.h`, `eap_timing.h`)
   are never compiled and need no extraction; they are kept intentionally
@@ -94,7 +100,7 @@ These are deliberate boundaries, verified by build, not oversights:
   compiles with `-ffunction-sections -fdata-sections` and links with
   `-Wl,--gc-sections`, so unreferenced functions and data are still dropped at
   link time across the new TU boundaries. Measured flash stayed flat across the
-  extraction (doom ~87.8%→88.4%, m5cores3 ~93.4%→93.8%), confirming the
+  extraction (doom ~87.8%→88.4%, m5cores3 ~93.4%→93.9%), confirming the
   dead-code elimination ADR-009 relied on survives the split. `-flto` was not
   needed.
 - **Test parity unchanged.** The native test build (ADR-004) still compiles the
@@ -121,8 +127,10 @@ These are deliberate boundaries, verified by build, not oversights:
 
 ## Follow-up
 
-Refactor the `extended_modules.h` PSRAM arena so each clustered module owns and
-allocates its own state (allocation moved into the module's `setup`/`start`),
-removing the cross-module reach. That would let `evil_twin`, `probe_flood`,
-`deauth_storm`, `probe_harvest`, and `device_tracker` become TUs on the same
-footing as the rest, and is the remaining step toward a fully separated build.
+Done. The `extended_modules.h` PSRAM arena was refactored so each clustered
+module owns and allocates its own state via a per-module `X_psram_alloc()` that
+`psram_alloc_all()` calls at boot, removing the cross-module reach. `evil_twin`,
+`probe_flood`, `deauth_storm`, `probe_harvest`, and `device_tracker` are now TUs
+on the same footing as the rest. Every cleanly-separable compiled tool module is
+a translation unit; what remains header-only (`display_tft`, the uncompiled
+reservoir) is so by the deliberate boundaries documented above, not by backlog.
