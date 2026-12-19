@@ -59,6 +59,11 @@ inline void __advance_millis(unsigned long d) {
   __millis_ref() += d;
 }
 
+// --- Hardware RNG stub (frames.h / flood transmitters use esp_random) --------
+inline uint32_t esp_random() {
+  return ((uint32_t)rand() << 16) ^ (uint32_t)rand();
+}
+
 // --- Minimal Arduino String --------------------------------------------------
 class String {
  public:

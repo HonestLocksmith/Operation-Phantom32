@@ -7,6 +7,10 @@ typedef uint32_t TickType_t;
 #define pdTRUE 1
 #define pdFALSE 0
 #endif
+#ifndef pdPASS
+#define pdPASS pdTRUE
+#define pdFAIL pdFALSE
+#endif
 #ifndef portMAX_DELAY
 #define portMAX_DELAY ((TickType_t)0xffffffffUL)
 #endif

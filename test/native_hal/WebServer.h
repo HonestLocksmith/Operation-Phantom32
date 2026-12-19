@@ -38,6 +38,10 @@ class WebServer {
     (void)i;
     return String();
   }
+  String argName(int i) {
+    (void)i;
+    return String();
+  }
   bool hasArg(const char *name) {
     (void)name;
     return false;

@@ -819,7 +819,7 @@ static void register_tools() {
   tool_register({"beacon", "Beacon Spam", "Rotating fake beacons.", 1, false, nullptr, nullptr,
                  bs_routes, bs_start, bs_stop});
   tool_register({"probe", "Probe Flood", "Randomised probe flood.", 1, false, nullptr, nullptr,
-                 pfl_routes, nullptr, nullptr});
+                 pfl_routes, pfl_start, pfl_stop});
   tool_register({"handshake", "Handshake/PMKID", "EAPOL→PCAP on flash.", 1, false, nullptr, nullptr,
                  hs_routes, hs_start, hs_stop});
   tool_register({"portal", "Evil Portal", "Captive portal cred capture.", 1, false, nullptr,
@@ -876,7 +876,7 @@ static void register_tools() {
                  nullptr, nullptr, prh_routes, prh_start, prh_stop});
   tool_register({"stormdeauth", "Deauth Storm",
                  "Multi-vector WPA2+WPA3 deauth storm (8 attack vectors).", 1, false, nullptr,
-                 nullptr, das_routes, nullptr, nullptr});
+                 nullptr, das_routes, das_start, das_stop});
   tool_register({"ssidfuzz", "SSID Fuzzer",
                  "Beacon/probe fuzzing with UTF-8/ctrl/fmt/emoji/inject/long/repeat SSIDs.", 1,
                  false, nullptr, nullptr, sf_routes, sf_start, sf_stop});

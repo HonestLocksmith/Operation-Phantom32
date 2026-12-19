@@ -1,12 +1,19 @@
-// probe_flood.cpp — Probe request flood detector (ADR-009/010 translation unit).
-// Tracks probe request rates per client and per SSID target. High probe rates
-// from a single client indicate scanning tools or PNL enumeration. State is
-// owned here; on PSRAM boards extended_modules.h allocates it via
+// probe_flood.cpp — Probe-request flood detector + active flooder (ADR-009/010
+// translation unit). The detector tracks probe-request rates per client and per
+// SSID target (high rates from one client indicate scanning / PNL enumeration);
+// pfl_start()/pfl_stop() drive an active randomised probe-request transmitter.
+// State is owned here; on PSRAM boards extended_modules.h allocates it via
 // pfl_psram_alloc() at boot (see ADR-005/010).
 #include "probe_flood.h"
 #include <Arduino.h>
 #include <WebServer.h>
 #include <string.h>
+#include <stdlib.h>
+#include <esp_wifi.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+#include "frames.h"  // f_probeReq frame builder
+#include "module.h"  // tool_start / tool_stop
 #include "psram_attr.h"
 #include "auth_manager.h"  // auth_check_post
 
@@ -259,6 +266,63 @@ static String pfl_json_all() {
   return s;
 }
 
+// ---- Active probe-request flooder (offensive) -------------------------------
+// The detector above tracks *incoming* probe floods; this transmitter actively
+// emits randomised probe requests (random locally-administered source MAC, a
+// rotating SSID from a common pool) for authorised stress/monitoring tests.
+static volatile bool pfl_tx_running = false;
+static TaskHandle_t pfl_tx_task = nullptr;
+static uint32_t pfl_tx_sent = 0;
+
+static void pfl_rand_mac(uint8_t *m) {
+  for (int i = 0; i < 6; i++)
+    m[i] = (uint8_t)(esp_random() & 0xFF);
+  m[0] = (uint8_t)((m[0] & 0xFE) | 0x02);  // locally-administered, unicast
+}
+
+static int pfl_q_int(const String &q, const char *key, int defv) {
+  const char *p = strstr(q.c_str(), key);
+  return p ? atoi(p + strlen(key)) : defv;
+}
+
+static void pfl_tx_run(void *) {
+  static const char *SSIDS[] = {"Free WiFi", "xfinitywifi", "Guest",   "ATT-WiFi",
+                                "Starbucks", "linksys",     "NETGEAR", "HOME-5G"};
+  uint8_t f[128];
+  uint8_t src[6];
+  size_t idx = 0;
+  while (pfl_tx_running) {
+    pfl_rand_mac(src);
+    const char *ssid = SSIDS[idx++ % (sizeof(SSIDS) / sizeof(SSIDS[0]))];
+    size_t n = f_probeReq(f, src, ssid);
+    if (esp_wifi_80211_tx(WIFI_IF_STA, f, n, false) == ESP_OK ||
+        esp_wifi_80211_tx(WIFI_IF_AP, f, n, false) == ESP_OK)
+      pfl_tx_sent++;
+    vTaskDelay(pdMS_TO_TICKS(5));
+  }
+  pfl_tx_task = nullptr;
+  vTaskDelete(nullptr);
+}
+
+bool pfl_start(const String &q) {
+  if (pfl_tx_running)
+    return false;
+  int ch = pfl_q_int(q, "channel=", 0);
+  if (ch >= 1 && ch <= 14)
+    esp_wifi_set_channel((uint8_t)ch, WIFI_SECOND_CHAN_NONE);
+  pfl_tx_sent = 0;
+  pfl_tx_running = true;
+  if (xTaskCreate(pfl_tx_run, "probeflood", 4096, nullptr, 5, &pfl_tx_task) != pdPASS) {
+    pfl_tx_running = false;
+    return false;
+  }
+  return true;
+}
+
+void pfl_stop() {
+  pfl_tx_running = false;
+}
+
 void pfl_routes() {
   server.on("/api/pfl/all", HTTP_GET,
             []() { server.send(200, "application/json", pfl_json_all()); });
@@ -270,5 +334,20 @@ void pfl_routes() {
 #endif
       memset(&g_pfl, 0, sizeof(g_pfl));
     server.send(200, "application/json", "{\"ok\":true}");
+  });
+  server.on("/api/pfl/start", HTTP_POST, []() {
+    if (!auth_check_post())
+      return;
+    String q;
+    for (int i = 0; i < server.args(); i++)
+      q += server.argName(i) + "=" + server.arg(i) + "&";
+    bool ok = tool_start("probe", q);
+    server.send(200, "application/json", ok ? "{\"ok\":1}" : "{\"ok\":0,\"err\":\"busy\"}");
+  });
+  server.on("/api/pfl/stop", HTTP_POST, []() {
+    if (!auth_check_post())
+      return;
+    tool_stop("probe");
+    server.send(200, "application/json", "{\"ok\":1,\"sent\":" + String(pfl_tx_sent) + "}");
   });
 }

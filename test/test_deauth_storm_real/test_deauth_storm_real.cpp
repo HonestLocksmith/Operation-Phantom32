@@ -7,7 +7,8 @@
 
 #include "../../src/modules/wifi/deauth_storm.cpp"  // module under test
 
-WebServer server;  // satisfies the module's `extern WebServer server;`
+WebServer server;    // satisfies the module's `extern WebServer server;`
+uint16_t g_seq = 0;  // satisfies frames.h's `extern uint16_t g_seq;`
 
 static const uint8_t AP[6] = {0xDE, 0xAD, 0xBE, 0xEF, 0x00, 0x01};
 static const uint8_t CLIENT[6] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
@@ -73,11 +74,45 @@ void test_json_summary_fields() {
   TEST_ASSERT_TRUE(j.indexOf_has("\"total_events\":1"));
 }
 
+// --- Active multi-vector storm (offensive) ---------------------------------
+// The TX task body needs real radio; natively xTaskCreate is a no-op, so these
+// exercise the deployed start/stop lifecycle, the MAC query parser, and the
+// frame builders deterministically, without transmitting. (Emission = HIL job.)
+
+// f_deauth / f_disassoc must produce 26-byte management frames carrying the
+// requested 802.11 reason code in the fixed body.
+void test_storm_frame_builders() {
+  uint8_t f[64];
+  size_t n = f_deauth(f, CLIENT, AP, 7);
+  TEST_ASSERT_EQUAL_UINT(26, n);
+  TEST_ASSERT_EQUAL_UINT8(0xC0, f[0]);  // FC: deauth
+  TEST_ASSERT_EQUAL_UINT8(7, f[24]);    // reason code
+  n = f_disassoc(f, CLIENT, AP, 1);
+  TEST_ASSERT_EQUAL_UINT(26, n);
+  TEST_ASSERT_EQUAL_UINT8(0xA0, f[0]);  // FC: disassoc
+  TEST_ASSERT_EQUAL_UINT8(1, f[24]);    // reason code
+}
+
+// das_start parses a bssid= MAC from the query into the target and arms the
+// storm; a second start while running is refused; das_stop clears the flag.
+void test_storm_start_parses_and_locks() {
+  das_tx_running = false;
+  TEST_ASSERT_TRUE(das_start(String("bssid=de:ad:be:ef:00:01&channel=6")));
+  TEST_ASSERT_TRUE(das_tx_running);
+  TEST_ASSERT_EQUAL_UINT8(0xDE, das_bssid[0]);  // parsed from query
+  TEST_ASSERT_EQUAL_UINT8(0x01, das_bssid[5]);
+  TEST_ASSERT_FALSE(das_start(String("")));  // already running -> busy
+  das_stop();
+  TEST_ASSERT_FALSE(das_tx_running);
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_deauth_vs_disassoc_counting);
   RUN_TEST(test_broadcast_vs_unicast_client_tracking);
   RUN_TEST(test_storm_detection_triggers_and_clears);
   RUN_TEST(test_json_summary_fields);
+  RUN_TEST(test_storm_frame_builders);
+  RUN_TEST(test_storm_start_parses_and_locks);
   return UNITY_END();
 }

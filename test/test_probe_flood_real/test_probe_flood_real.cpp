@@ -9,8 +9,9 @@
 
 #include "../../src/modules/wifi/probe_flood.cpp"  // the module under test
 
-// Satisfy the module's `extern WebServer server;`.
+// Satisfy the module's `extern WebServer server;` and frames.h's `extern g_seq`.
 WebServer server;
+uint16_t g_seq = 0;
 
 void setUp() {
   memset(&g_pfl, 0, sizeof(g_pfl));
@@ -77,11 +78,43 @@ void test_json_serialization_and_escaping() {
   TEST_ASSERT_TRUE(j.indexOf_has("a\\\"b"));  // quote escaped in output
 }
 
+// --- Active flooder (offensive) --------------------------------------------
+// The TX task body (pfl_tx_run) needs real radio hardware; natively xTaskCreate
+// is a no-op, so these exercise the deployed start/stop lifecycle + the frame
+// builder deterministically, without transmitting. (Radio emission = HIL job.)
+
+// f_probeReq must produce a type/subtype 0x40 (probe request) management frame
+// with the SSID + rates IEs appended after the 24-byte header.
+void test_probereq_frame_shape() {
+  uint8_t f[128];
+  uint8_t src[6] = {0x02, 0x00, 0x00, 0x00, 0x00, 0x01};
+  size_t n = f_probeReq(f, src, "TestNet");
+  TEST_ASSERT_EQUAL_UINT8(0x40, f[0]);   // FC: mgmt / probe request
+  TEST_ASSERT_TRUE(n > 24);              // header + at least one IE
+  TEST_ASSERT_EQUAL_UINT8(0x00, f[24]);  // first IE id = SSID (0)
+  TEST_ASSERT_EQUAL_UINT8(7, f[25]);     // SSID length "TestNet" = 7
+}
+
+// pfl_start arms the flood; a second start while running is refused (busy);
+// pfl_stop clears the running flag so a fresh start succeeds again.
+void test_flood_start_stop_lifecycle() {
+  pfl_tx_running = false;
+  TEST_ASSERT_TRUE(pfl_start(String("channel=6")));
+  TEST_ASSERT_TRUE(pfl_tx_running);
+  TEST_ASSERT_FALSE(pfl_start(String("")));  // already running -> busy
+  pfl_stop();
+  TEST_ASSERT_FALSE(pfl_tx_running);
+  TEST_ASSERT_TRUE(pfl_start(String("")));  // restartable after stop
+  pfl_stop();
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_ingest_classifies_wildcard_and_directed);
   RUN_TEST(test_target_list_caps);
   RUN_TEST(test_flood_detection_triggers_and_clears);
   RUN_TEST(test_json_serialization_and_escaping);
+  RUN_TEST(test_probereq_frame_shape);
+  RUN_TEST(test_flood_start_stop_lifecycle);
   return UNITY_END();
 }
