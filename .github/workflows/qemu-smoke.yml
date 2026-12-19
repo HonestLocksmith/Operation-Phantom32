@@ -1,0 +1,118 @@
+name: QEMU boot-smoke
+
+# Boots the built firmware image in Espressif's QEMU fork — no hardware — and
+# asserts the application reaches its boot banner and reports a healthy heap.
+#
+# Scope: QEMU emulates the ESP32 SoC, flash and UART, but NOT the radio. So this
+# job proves the image is valid and the app boots and initialises (bootloader ->
+# app entry -> Serial -> banner -> heap report). WiFi / HTTP / auth / CSRF are
+# out of scope here and remain the hardware-in-the-loop harness's job (hil.yml).
+#
+# Runs on every push to main; a self-contained workflow so an emulation hiccup
+# never blocks the code-correctness matrix in build.yml.
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Pinned Espressif QEMU release (Xtensa / ESP32), verified by SHA-256.
+  QEMU_TAG: esp-develop-9.2.2-20261109
+  QEMU_ASSET: qemu-xtensa-softmmu-esp_develop_9.2.2_20261109-x86_64-linux-gnu.tar.xz
+  QEMU_SHA256: fbc3bffa9fa71192847969a627a584aabe2e86d85bed4902a096ff06c2b8a815
+
+jobs:
+  qemu-boot-smoke:
+    name: QEMU boot-smoke (doom)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: '3.11'
+
+      - name: Install PlatformIO + esptool
+        run: pip install "platformio==6.2.0" "esptool==5.7.0"
+
+      - name: Build firmware (doom)
+        run: pio run -e doom
+
+      - name: Install QEMU runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgcrypt20 libpixman-1-0 libslirp0
+
+      - name: Download + verify Espressif QEMU
+        run: |
+          curl -fL -o qemu.tar.xz \
+            "https://github.com/espressif/qemu/releases/download/${QEMU_TAG}/${QEMU_ASSET}"
+          echo "${QEMU_SHA256}  qemu.tar.xz" | sha256sum -c -
+          mkdir -p qemu
+          tar -xJf qemu.tar.xz -C qemu --strip-components=1
+          echo "${PWD}/qemu/bin" >> "$GITHUB_PATH"
+
+      - name: Build merged 4 MB flash image
+        run: |
+          BOOT_APP0=$(ls "$HOME"/.platformio/packages/framework-arduinoespressif32*/tools/partitions/boot_app0.bin | head -1)
+          echo "boot_app0: ${BOOT_APP0}"
+          python3 -m esptool --chip esp32 merge-bin \
+            -o flash.bin \
+            --flash-mode dio --flash-size 4MB --pad-to-size 4MB \
+            0x1000  .pio/build/doom/bootloader.bin \
+            0x8000  .pio/build/doom/partitions.bin \
+            0xe000  "${BOOT_APP0}" \
+            0x10000 .pio/build/doom/firmware.bin
+          echo "image size: $(stat -c%s flash.bin) bytes (expect 4194304)"
+
+      - name: Boot in QEMU and capture serial
+        run: |
+          # Firmware runs forever; bound the run with `timeout` and capture UART.
+          # Disable the TIMG watchdog so a stalled (unemulated) peripheral after
+          # the banner cannot reset the SoC before we read the boot output.
+          timeout --preserve-status 45 qemu-system-xtensa \
+            -nographic \
+            -machine esp32 \
+            -global driver=timer.esp32.timg,property=wdt_disable,value=true \
+            -drive file=flash.bin,if=mtd,format=raw \
+            > serial.log 2>&1 || true
+          echo "---------- captured serial ----------"
+          cat serial.log || true
+          echo "-------------------------------------"
+
+      - name: Assert boot milestone
+        run: |
+          python3 - <<'PY'
+          import re, sys
+          log = open("serial.log", encoding="utf-8", errors="replace").read()
+          ok = True
+          if "ESP32 WiFi/BLE Security Research Toolkit" not in log:
+              print("FAIL: boot banner not found — image did not reach app start")
+              ok = False
+          m = re.search(r"Heap:\s+(\d+) bytes free", log)
+          if not m:
+              print("FAIL: heap report not found")
+              ok = False
+          elif int(m.group(1)) < 20000:
+              print(f"FAIL: free heap at boot too low: {m.group(1)} bytes")
+              ok = False
+          else:
+              print(f"OK: firmware booted — banner present, free heap {m.group(1)} bytes")
+          sys.exit(0 if ok else 1)
+          PY
+
+      - name: Upload serial log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: qemu-serial-doom-${{ github.sha }}
+          path: serial.log
+          retention-days: 7
