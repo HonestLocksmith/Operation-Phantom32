@@ -294,19 +294,18 @@ static inline bool psram_alloc_all() {
   _g_shm_raw = (G_ShmState *)ps_calloc(1, sizeof(G_ShmState));
   _g_cpd_raw = (G_CpdState *)ps_calloc(1, sizeof(G_CpdState));
   _g_bsl_raw = (G_BslState *)ps_calloc(1, sizeof(G_BslState));
-  // Headers included directly in main.cpp before extended_modules.h:
-  _g_pfl_raw = (G_PflState *)ps_calloc(1, sizeof(G_PflState));
-  _g_das_raw = (G_DasState *)ps_calloc(1, sizeof(G_DasState));
-  _g_et_raw = (EtStatus *)ps_calloc(1, sizeof(EtStatus));
-  prh_entries = (PrhEntry *)ps_calloc(PRH_MAX_ENTRIES, sizeof(PrhEntry));
-  g_dt_devs = (DtDevice *)ps_calloc(DT_MAX_DEVICES, sizeof(DtDevice));
-  g_dt_aps = (DtAP *)ps_calloc(DT_MAX_APS, sizeof(DtAP));
-  g_dt_alerts = (DtAlert *)ps_calloc(DT_MAX_ALERTS, sizeof(DtAlert));
+  // Modules that own their state in their own translation unit (ADR-010)
+  // expose an X_psram_alloc() called here so allocation stays eager and
+  // centralised while the state itself is private to the module's .cpp.
+  bool _pfl_ok = pfl_psram_alloc();
+  bool _das_ok = das_psram_alloc();
+  bool _et_ok = et_psram_alloc();
+  bool _prh_ok = prh_psram_alloc();
+  bool _dt_ok = devt_psram_alloc();
   g_cli_scripts = (CliScript *)ps_calloc(CLI_SCRIPT_MAX, sizeof(CliScript));
   return _g_mct_raw && _g_eap_raw && _g_wps_raw && _g_tad_raw && _g_src_raw && _g_pfd_raw &&
          _g_tsf_raw && _g_bsc_raw && _g_ntt_raw && _g_shm_raw && _g_cpd_raw && _g_bsl_raw &&
-         _g_pfl_raw && _g_das_raw && _g_et_raw && prh_entries && g_dt_devs && g_dt_aps &&
-         g_dt_alerts && g_cli_scripts;
+         _pfl_ok && _das_ok && _et_ok && _prh_ok && _dt_ok && g_cli_scripts;
 #else
   return true;
 #endif
