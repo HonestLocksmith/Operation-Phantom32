@@ -1,6 +1,6 @@
 # ADR-009: Single-translation-unit (amalgamated) firmware build
 
-**Status:** Accepted
+**Status:** Accepted — amended by ADR-010 (per-module translation units)
 **Date:** 2026-12-17
 **Deciders:** Mehaan Minocha
 
