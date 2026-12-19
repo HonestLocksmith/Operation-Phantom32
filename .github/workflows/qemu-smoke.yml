@@ -48,8 +48,11 @@ jobs:
       - name: Install QEMU runtime libraries
         run: |
           sudo apt-get update
+          # The prebuilt qemu-system-xtensa is dynamically linked against SDL2
+          # (resolved at load time even with -nographic), gcrypt, pixman, slirp
+          # and glib — all must be present or the binary refuses to start.
           sudo apt-get install -y --no-install-recommends \
-            libgcrypt20 libpixman-1-0 libslirp0
+            libsdl2-2.0-0 libgcrypt20 libpixman-1-0 libslirp0 libglib2.0-0
 
       - name: Download + verify Espressif QEMU
         run: |
@@ -59,6 +62,13 @@ jobs:
           mkdir -p qemu
           tar -xJf qemu.tar.xz -C qemu --strip-components=1
           echo "${PWD}/qemu/bin" >> "$GITHUB_PATH"
+          # Fail fast with a clear message if any shared library is still missing.
+          if ldd qemu/bin/qemu-system-xtensa | grep -q "not found"; then
+            echo "ERROR: qemu-system-xtensa has unresolved shared libraries:" >&2
+            ldd qemu/bin/qemu-system-xtensa | grep "not found" >&2
+            exit 1
+          fi
+          qemu/bin/qemu-system-xtensa --version
 
       - name: Build merged 4 MB flash image
         run: |
