@@ -234,6 +234,8 @@ REQUIRED_WIRING = [
     "pcapmgr_routes",
     "dashboard_routes",
     "system_routes",
+    "nm_routes",  # live network map data (/api/nm/*)
+    "wutopo_routes",  # live topology view (/topology)
 ]
 wiring_missing = [
     name

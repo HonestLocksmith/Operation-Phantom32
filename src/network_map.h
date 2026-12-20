@@ -11,6 +11,9 @@
 // builds an adjacency graph, and provides JSON output for
 // visual network map rendering.
 
+// The adjacency tables are allocated on the PSRAM heap (see nm_ensure), not as
+// static .bss, so these capacities cost no internal DRAM. This map is compiled
+// only on PSRAM boards (gated in extended_modules.h).
 #define NM_MAX_NODES 128
 #define NM_MAX_EDGES 256
 #define NM_MAX_SSIDS 48
@@ -74,17 +77,42 @@ struct NmSsid {
 
 // ── Map state ─────────────────────────────────────────────────────────────────
 struct NmState {
-  NmNode nodes[NM_MAX_NODES];
+  NmNode *nodes;  // ps_malloc'd: NM_MAX_NODES entries (PSRAM heap)
   uint8_t node_count;
-  NmEdge edges[NM_MAX_EDGES];
+  NmEdge *edges;  // ps_malloc'd: NM_MAX_EDGES entries (PSRAM heap)
   uint16_t edge_count;
-  NmSsid ssids[NM_MAX_SSIDS];
+  NmSsid *ssids;  // ps_malloc'd: NM_MAX_SSIDS entries (PSRAM heap)
   uint8_t ssid_count;
   uint32_t total_frames;
   uint32_t last_update_ms;
 };
 
 static NmState g_nm = {};
+
+// Allocate the adjacency tables on the PSRAM heap on first use. Keeps ~15 KB of
+// tables out of internal DRAM (which the S3 boards are tight on). Returns false
+// if PSRAM is unavailable or the allocation fails, in which case the map stays
+// inert rather than crashing.
+static bool nm_ensure() {
+  if (g_nm.nodes)
+    return true;
+  g_nm.nodes = (NmNode *)ps_malloc(sizeof(NmNode) * NM_MAX_NODES);
+  g_nm.edges = (NmEdge *)ps_malloc(sizeof(NmEdge) * NM_MAX_EDGES);
+  g_nm.ssids = (NmSsid *)ps_malloc(sizeof(NmSsid) * NM_MAX_SSIDS);
+  if (!g_nm.nodes || !g_nm.edges || !g_nm.ssids) {
+    free(g_nm.nodes);
+    free(g_nm.edges);
+    free(g_nm.ssids);
+    g_nm.nodes = nullptr;
+    g_nm.edges = nullptr;
+    g_nm.ssids = nullptr;
+    return false;
+  }
+  memset(g_nm.nodes, 0, sizeof(NmNode) * NM_MAX_NODES);
+  memset(g_nm.edges, 0, sizeof(NmEdge) * NM_MAX_EDGES);
+  memset(g_nm.ssids, 0, sizeof(NmSsid) * NM_MAX_SSIDS);
+  return true;
+}
 
 // ── Node upsert ───────────────────────────────────────────────────────────────
 static NmNode *nm_node_upsert(const uint8_t mac[6], NmNodeType type) {
@@ -180,6 +208,8 @@ static void nm_track_ssid(const char *ssid, const uint8_t bssid[6], uint8_t ch) 
 // ── Ingest frame ─────────────────────────────────────────────────────────────
 static void nm_ingest(const uint8_t *src, const uint8_t *dst, const uint8_t *bssid,
                       const char *ssid, uint8_t type, uint8_t stype, uint8_t channel, int8_t rssi) {
+  if (!nm_ensure())
+    return;
   g_nm.total_frames++;
   g_nm.last_update_ms = millis();
 
@@ -269,6 +299,8 @@ static uint8_t nm_count_type(NmNodeType type) {
 
 // ── Nodes JSON ────────────────────────────────────────────────────────────────
 static String nm_nodes_json(int page, int per) {
+  if (!g_nm.nodes)
+    return "{\"total\":0,\"page\":0,\"per\":0,\"nodes\":[]}";
   if (per < 1 || per > 50)
     per = 25;
   int start = page * per, end = start + per;
@@ -312,6 +344,8 @@ static String nm_nodes_json(int page, int per) {
 
 // ── Edges JSON ────────────────────────────────────────────────────────────────
 static String nm_edges_json(int page, int per) {
+  if (!g_nm.edges)
+    return "{\"total\":0,\"edges\":[]}";
   if (per < 1 || per > 100)
     per = 50;
   int start = page * per, end = start + per;
@@ -348,6 +382,8 @@ static String nm_edges_json(int page, int per) {
 
 // ── SSID list JSON ────────────────────────────────────────────────────────────
 static String nm_ssids_json() {
+  if (!g_nm.ssids)
+    return "{\"count\":0,\"ssids\":[]}";
   String j = "{\"count\":" + String(g_nm.ssid_count) + ",\"ssids\":[";
   for (uint8_t i = 0; i < g_nm.ssid_count; i++) {
     if (i)
@@ -381,6 +417,7 @@ static String nm_summary_json() {
 // ── HTTP routes ───────────────────────────────────────────────────────────────
 static void nm_routes() {
   extern WebServer server;
+  nm_ensure();  // allocate the PSRAM tables at boot, before any frames arrive
 
   server.on("/api/nm/summary", HTTP_GET,
             []() { server.send(200, "application/json", nm_summary_json()); });

@@ -89,6 +89,11 @@ struct ExtFrameInfo {
 #include "captive_portal_detector.h"
 #include "bss_load_history.h"
 #include "channel_analyzer.h"
+#ifndef PHANTOM32_LITE
+// Live network map (PSRAM boards only — its adjacency tables live in static
+// DRAM). ext_dispatch_frame() feeds it; main.cpp serves /api/nm/* and /topology.
+#include "network_map.h"
+#endif
 
 // ============================================================
 // Web UI headers (session 2)
@@ -273,6 +278,12 @@ inline void ext_dispatch_frame(const ExtFrameInfo &f) {
       ntt_ingest_client(f.src, f.bssid, f.ssid, f.ch, f.rssi);
     }
   }
+
+#ifndef PHANTOM32_LITE
+  // Live topology map (PSRAM boards): feed every parsed frame to the adjacency
+  // table that backs the /topology view and /api/nm/* endpoints.
+  nm_ingest(f.src, f.dst, f.bssid, f.ssid, f.type, f.subtype, f.ch, f.rssi);
+#endif
 }
 
 // ============================================================

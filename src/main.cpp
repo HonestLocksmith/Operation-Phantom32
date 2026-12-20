@@ -140,6 +140,10 @@ static BrowserFlasher *g_browser_flasher;
 #include "modules/system/ota_updater.h"
 #include "modules/system/sdcard_manager.h"
 #include "modules/system/plugin_engine.h"
+// Live network topology map (PSRAM boards only): network_map.h (pulled in by
+// extended_modules.h) ingests frames into a ~6 KB adjacency table, and
+// webui_topology serves the force-directed /topology view the dashboard links to.
+#include "web/webui_topology.h"
 #endif
 
 // ---- Extended analytical modules (all sessions) ----
@@ -1062,7 +1066,9 @@ void setup() {
   captivePortalRoutes();
   pcapmgr_routes();
 #ifndef PHANTOM32_LITE
-  ota_routes();  // signed over-the-air firmware updates (/api/ota/*) — PSRAM boards only
+  ota_routes();     // signed over-the-air firmware updates (/api/ota/*) — PSRAM boards only
+  nm_routes();      // network map data (/api/nm/*) — PSRAM boards only
+  wutopo_routes();  // live topology view (/topology) — PSRAM boards only
 #endif
   dashboard_routes();
   system_routes();
